@@ -20,7 +20,7 @@ import uy.kohesive.injekt.api.get
 
 data class PendingDiagnosticsAiRequest(
     val destination: String,
-    val prompt: String,
+    val report: AppDiagnosticsReport,
     val send: suspend (String) -> String,
 )
 
@@ -130,13 +130,12 @@ class AppDiagnosticsScreenModel(
             }
             return
         }
-        val prompt = DiagnosticReportBuilder.buildAiAdvisoryPrompt(report, current.selectedExportSections)
         mutableState.update {
             it.copy(
                 aiError = null,
                 pendingAiConsent = PendingDiagnosticsAiRequest(
                     destination = provider.destination,
-                    prompt = prompt,
+                    report = report,
                     send = provider.send,
                 ),
             )
@@ -147,19 +146,22 @@ class AppDiagnosticsScreenModel(
         mutableState.update { it.copy(pendingAiConsent = null) }
     }
 
-    fun confirmAiExplanation() {
-        val pending = state.value.pendingAiConsent ?: return
-        mutableState.update {
-            it.copy(
+    fun confirmAiExplanation(pending: PendingDiagnosticsAiRequest, sections: Set<DiagnosticSectionId>) {
+        if (sections.isEmpty() || sections.any { id -> pending.report.checks.none { it.id == id } }) return
+        val current = state.value
+        if (current.pendingAiConsent !== pending) return
+        if (!mutableState.compareAndSet(
+            current,
+            current.copy(
                 pendingAiConsent = null,
                 isLoadingAiSummary = true,
                 aiError = null,
-            )
-        }
+            ),
+        )) return
         aiSummaryJob?.cancel()
         aiSummaryJob = screenModelScope.launchIO {
             try {
-                val response = pending.send(pending.prompt)
+                val response = pending.send(DiagnosticReportBuilder.buildAiAdvisoryPrompt(pending.report, sections))
                 mutableState.update {
                     it.copy(
                         isLoadingAiSummary = false,
@@ -169,12 +171,11 @@ class AppDiagnosticsScreenModel(
             } catch (e: CancellationException) {
                 mutableState.update { it.copy(isLoadingAiSummary = false) }
                 throw e
-            } catch (t: Throwable) {
-                val safeError = DiagnosticRedactor.redact(t.message ?: "AI summary request failed")
+            } catch (_: Exception) {
                 mutableState.update {
                     it.copy(
                         isLoadingAiSummary = false,
-                        aiError = safeError,
+                        aiError = "AI summary request failed",
                     )
                 }
             }

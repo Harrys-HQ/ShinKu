@@ -6,8 +6,10 @@ import android.graphics.Rect
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
@@ -15,20 +17,27 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import cafe.adriel.voyager.navigator.Navigator
 import com.shinku.reader.R
 import com.shinku.reader.core.common.i18n.pluralStringResource
 import com.shinku.reader.core.common.preference.TriState
 import com.shinku.reader.data.download.model.Download
 import com.shinku.reader.domain.base.BasePreferences
 import com.shinku.reader.domain.chapter.model.Chapter
+import com.shinku.reader.domain.category.model.Category
 import com.shinku.reader.domain.library.service.LibraryPreferences
 import com.shinku.reader.domain.manga.model.Manga
 import com.shinku.reader.domain.manga.model.asMangaCover
 import com.shinku.reader.domain.source.model.Source
 import com.shinku.reader.domain.updates.model.UpdatesWithRelations
+import com.shinku.reader.extension.model.Extension
+import com.shinku.reader.extension.model.InstallStep
 import com.shinku.reader.i18n.MR
+import com.shinku.reader.presentation.browse.ExtensionScreen
 import com.shinku.reader.presentation.browse.MigrateSourceScreen
 import com.shinku.reader.presentation.library.LibrarySettingsDialog
+import com.shinku.reader.presentation.library.components.LibraryTabs
+import com.shinku.reader.presentation.more.settings.screen.SettingsShinKuSettingsScreen
 import com.shinku.reader.presentation.reader.ChapterListDialog
 import com.shinku.reader.presentation.reader.ReaderPageActionsDialog
 import com.shinku.reader.presentation.reader.dialog.TranslationOptionsContent
@@ -36,6 +45,8 @@ import com.shinku.reader.presentation.reader.settings.ReaderSettingsDialog
 import com.shinku.reader.presentation.theme.TachiyomiTheme
 import com.shinku.reader.presentation.updates.UpdateScreen
 import com.shinku.reader.ui.browse.migration.sources.MigrateSourceScreenModel
+import com.shinku.reader.ui.browse.extension.ExtensionUiModel
+import com.shinku.reader.ui.browse.extension.ExtensionsScreenModel
 import com.shinku.reader.ui.browse.source.globalsearch.SearchScreenModel
 import com.shinku.reader.ui.library.LibrarySettingsScreenModel
 import com.shinku.reader.ui.main.MainActivity
@@ -79,6 +90,96 @@ class MockupControlsTest {
     @After
     fun cleanup() {
         if (::activity.isInitialized) instrumentation.runOnMainSync { activity.finish() }
+    }
+
+    @Test
+    fun availableExtensionRowShowsDetailsAndPreservesSelection() {
+        val extension = Extension.Available(
+            name = "Fixture extension",
+            pkgName = "com.example.extension-43001",
+            versionName = "1.4.3",
+            versionCode = 3,
+            libVersion = 1.4,
+            lang = "en",
+            isNsfw = false,
+            sources = listOf(Extension.Available.Source(43001, "en", "Fixture source", "https://example.test")),
+            apkName = "fixture.apk",
+            iconUrl = "",
+            repoUrl = "https://example.test/repo?token=fixture",
+        )
+        val state = mutableStateOf(
+            ExtensionsScreenModel.State(
+                isLoading = false,
+                items = mutableMapOf(
+                    ExtensionUiModel.Header.Text("Fixture sources") to listOf(ExtensionUiModel.Item(extension, InstallStep.Idle)),
+                ),
+            ),
+        )
+        val installs = AtomicInteger()
+        val selections = AtomicInteger()
+        val webViews = AtomicInteger()
+        eventually {
+            var startupComplete = false
+            instrumentation.runOnMainSync { startupComplete = activity.ready && activity.migrationDone }
+            startupComplete
+        }
+        show {
+            Navigator(SettingsShinKuSettingsScreen) {
+                ExtensionScreen(
+                    state = state.value,
+                    contentPadding = PaddingValues(0.dp),
+                    searchQuery = null,
+                    onLongClickItem = {},
+                    onClickItemCancel = {},
+                    onOpenWebView = {
+                        assertEquals(extension, it)
+                        webViews.incrementAndGet()
+                    },
+                    onInstallExtension = {
+                        assertEquals(extension, it)
+                        installs.incrementAndGet()
+                    },
+                    onUninstallExtension = {},
+                    onUpdateExtension = {},
+                    onTrustExtension = {},
+                    onOpenExtension = {},
+                    onClickUpdateAll = {},
+                    onRefresh = {},
+                    onToggleSelection = {
+                        assertEquals(extension, it)
+                        selections.incrementAndGet()
+                    },
+                    onInstallSelected = {},
+                    onExitSelection = {},
+                    onCancelBatch = {},
+                )
+            }
+        }
+
+        click(extension.name, allowMergedText = true)
+        eventually { hasText(extension.installPackageName) }
+        assertTrue(hasText("https://example.test/repo"))
+        assertEquals(0, installs.get())
+        click(context.getString(MR.strings.action_close.resourceId))
+        eventually { !hasText(extension.installPackageName) }
+        assertEquals(0, installs.get())
+
+        click(extension.name, allowMergedText = true)
+        eventually { hasText(extension.installPackageName) }
+        click(context.getString(MR.strings.action_open_in_web_view.resourceId))
+        eventually { webViews.get() == 1 && !hasText(extension.installPackageName) }
+        assertEquals(0, installs.get())
+
+        click(extension.name, allowMergedText = true)
+        eventually { hasText(extension.installPackageName) }
+        click(context.getString(MR.strings.ext_install.resourceId))
+        eventually { installs.get() == 1 && !hasText(extension.installPackageName) }
+
+        instrumentation.runOnMainSync { state.value = state.value.copy(isSelecting = true) }
+        click(extension.name, allowMergedText = true)
+        eventually { selections.get() == 1 }
+        assertTrue(!hasText(extension.installPackageName))
+        assertEquals(1, installs.get())
     }
 
     @Test
@@ -1378,6 +1479,33 @@ class MockupControlsTest {
 
     private fun readerModel() = ReaderSettingsScreenModel(MutableStateFlow(ReaderViewModel.State()), {}, {})
 
+    @Test
+    fun subcategoryTabsAppearUnderTheSelectedParent() {
+        val categories = persistentListOf(
+            Category(1, "Other category", 0, 0),
+            Category(2, "Parent category", 1, 0),
+            Category(3, "Child category", 2, 0, parentId = 2),
+        )
+        val visiblePage = AtomicInteger(-1)
+        eventually {
+            var ready = false
+            instrumentation.runOnMainSync { ready = activity.ready && activity.migrationDone }
+            ready
+        }
+        show {
+            val pager = rememberPagerState(initialPage = 1) { categories.size }
+            LibraryTabs(
+                categories = categories,
+                pagerState = pager,
+                getItemCountForCategory = { null },
+                onTabItemClick = visiblePage::set,
+            )
+        }
+        eventually { hasText("Parent category") && hasText("Child category") }
+        click("Child category")
+        eventually { visiblePage.get() == 2 }
+    }
+
     private fun show(content: @Composable () -> Unit) {
         instrumentation.runOnMainSync { activity.setContent { TachiyomiTheme(content = content) } }
     }
@@ -1395,7 +1523,7 @@ class MockupControlsTest {
 
     private fun hasText(text: String) = nodes().any { it.text?.toString() == text && it.isVisibleToUser }
 
-    private fun click(text: String, bottomMost: Boolean = false) {
+    private fun click(text: String, bottomMost: Boolean = false, allowMergedText: Boolean = false) {
         if (bottomMost) {
             eventually { hasText(text) }
             val candidate = nodes().filter { it.text?.toString() == text && it.isVisibleToUser }
@@ -1419,7 +1547,10 @@ class MockupControlsTest {
             return
         }
         fun target(): AccessibilityNodeInfo? {
-            val candidates = nodes().filter { it.text?.toString() == text && it.isVisibleToUser }
+            val candidates = nodes().filter { node ->
+                val nodeText = node.text?.toString()
+                node.isVisibleToUser && (nodeText == text || allowMergedText && nodeText?.contains(text) == true)
+            }
                 .mapNotNull {
                     var candidate = it
                     while (!candidate.isClickable && candidate.parent != null) candidate = candidate.parent
@@ -1433,7 +1564,11 @@ class MockupControlsTest {
                 candidates.firstOrNull()
             }
         }
-        eventually { target() != null }
+        eventually(
+            failureMessage = {
+                "No clickable item matching $text in " + nodes().joinToString { "${it.className}(${it.text}, ${it.isClickable})" }
+            },
+        ) { target() != null }
         val node = checkNotNull(target())
         check(node.packageName?.toString() == context.packageName)
         assertTrue("Click $text", node.performAction(AccessibilityNodeInfo.ACTION_CLICK))
@@ -1460,12 +1595,12 @@ class MockupControlsTest {
         image.recycle()
     }
 
-    private fun eventually(condition: () -> Boolean) {
+    private fun eventually(failureMessage: () -> String = { "UI condition timed out" }, condition: () -> Boolean) {
         val deadline = SystemClock.uptimeMillis() + 15000
         while (SystemClock.uptimeMillis() < deadline) {
             if (condition()) return
             SystemClock.sleep(100)
         }
-        assertTrue("UI condition timed out", condition())
+        if (!condition()) assertTrue(failureMessage(), false)
     }
 }

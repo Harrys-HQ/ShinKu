@@ -60,6 +60,8 @@ fun ReaderRemoteTranslationDialog(
     onConfirm: () -> Unit,
     onDismissRequest: () -> Unit,
     title: String = stringResource(MR.strings.reader_remote_translation_title),
+    canConfirm: Boolean = true,
+    contextControls: @Composable () -> Unit = {},
 ) {
     AlertDialog(
         onDismissRequest = onDismissRequest,
@@ -70,11 +72,12 @@ fun ReaderRemoteTranslationDialog(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(stringResource(MR.strings.reader_remote_translation_destination, destination))
+                contextControls()
                 Text(prompt, style = MaterialTheme.typography.bodySmall)
             }
         },
         confirmButton = {
-            TextButton(onClick = onConfirm) { Text(stringResource(MR.strings.reader_remote_translation_send)) }
+            TextButton(onClick = onConfirm, enabled = canConfirm) { Text(stringResource(MR.strings.reader_remote_translation_send)) }
         },
         dismissButton = {
             TextButton(onClick = onDismissRequest) { Text(stringResource(MR.strings.action_cancel)) }

@@ -19,6 +19,8 @@ import com.hippo.unifile.UniFile
 import com.shinku.reader.data.backup.BackupNotifier
 import com.shinku.reader.data.backup.restore.BackupRestoreJob
 import com.shinku.reader.data.notification.Notifications
+import com.shinku.reader.data.notification.WebhookEvent
+import com.shinku.reader.data.notification.WebhookNotifications
 import com.shinku.reader.util.system.cancelNotification
 import com.shinku.reader.util.system.isRunning
 import com.shinku.reader.util.system.setForegroundSafely
@@ -27,6 +29,7 @@ import logcat.LogPriority
 import com.shinku.reader.core.common.util.system.logcat
 import com.shinku.reader.domain.backup.service.BackupPreferences
 import com.shinku.reader.domain.storage.service.StorageManager
+import kotlinx.coroutines.CancellationException
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.util.concurrent.TimeUnit
@@ -55,10 +58,14 @@ class BackupCreateJob(private val context: Context, workerParams: WorkerParamete
             if (!isAutoBackup) {
                 notifier.showBackupComplete(UniFile.fromUri(context, location.toUri())!!)
             }
+            WebhookNotifications(context).notify(WebhookEvent.BACKUP_SUCCEEDED)
             Result.success()
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             logcat(LogPriority.ERROR, e)
             if (!isAutoBackup) notifier.showBackupError(e.message)
+            WebhookNotifications(context).notify(WebhookEvent.BACKUP_FAILED)
             Result.failure()
         } finally {
             context.cancelNotification(Notifications.ID_BACKUP_PROGRESS)

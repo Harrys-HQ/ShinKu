@@ -40,6 +40,7 @@ class LibraryManagementScreen : Screen() {
             onIgnoreDuplicateGroup = screenModel::ignoreDuplicateGroup,
             onRequestRemoveMember = screenModel::requestRemoveFromMergeGroup,
             onRequestResetIgnored = screenModel::requestResetIgnored,
+            onOpenAiGroups = { navigator.push(AiLibraryGroupsScreen()) },
             onMigrateManga = { navigator.push(MigrationConfigScreen(listOf(it.id))) },
             onMigrateAll = { entries -> navigator.push(MigrationConfigScreen(entries.map { it.id })) },
         )

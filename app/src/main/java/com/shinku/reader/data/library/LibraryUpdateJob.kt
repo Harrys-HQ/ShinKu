@@ -30,6 +30,10 @@ import com.shinku.reader.data.sync.SyncDataJob
 import com.shinku.reader.data.track.TrackStatus
 import com.shinku.reader.data.track.TrackerManager
 import com.shinku.reader.domain.category.model.Category
+import com.shinku.reader.data.notification.WebhookEvent
+import com.shinku.reader.data.notification.WebhookNotifications
+import com.shinku.reader.domain.category.interactor.GetCategories
+import com.shinku.reader.data.DatabaseHandler
 import com.shinku.reader.domain.chapter.interactor.FilterChaptersForDownload
 import com.shinku.reader.domain.chapter.interactor.GetChaptersByMangaId
 import com.shinku.reader.domain.chapter.interactor.SyncChaptersWithSource
@@ -154,6 +158,7 @@ class LibraryUpdateJob(private val context: Context, workerParams: WorkerParamet
     private val notifier = LibraryUpdateNotifier(context)
 
     private var mangaToUpdate: List<LibraryManga> = mutableListOf()
+    private var dueCategories: Map<Long, Category> = emptyMap()
 
     override suspend fun doWork(): Result {
         if (tags.contains(WORK_NAME_AUTO)) {
@@ -179,11 +184,6 @@ class LibraryUpdateJob(private val context: Context, workerParams: WorkerParamet
         val target = inputData.getString(KEY_TARGET)?.let { Target.valueOf(it) }
             ?: Target.CHAPTERS
 
-        // If this is a chapter update, set the last update time to now
-        if (target == Target.CHAPTERS) {
-            libraryPreferences.lastUpdatedTimestamp().set(Instant.now().toEpochMilli())
-        }
-
         val categoryId = inputData.getLong(KEY_CATEGORY, -1L)
         // SY -->
         val group = inputData.getInt(KEY_GROUP, LibraryGroup.BY_DEFAULT)
@@ -193,11 +193,21 @@ class LibraryUpdateJob(private val context: Context, workerParams: WorkerParamet
         if (target == Target.CHAPTERS || target == Target.COVERS) {
             addMangaToQueue(categoryId, group, groupExtra, target)
         }
+        if (target == Target.CHAPTERS) {
+            if (WORK_NAME_AUTO in tags && mangaToUpdate.isEmpty()) {
+                notifier.cancelProgressNotification()
+                return Result.success()
+            }
+            libraryPreferences.lastUpdatedTimestamp().set(Instant.now().toEpochMilli())
+        }
 
         return withIOContext {
             try {
                 when (target) {
-                    Target.CHAPTERS -> updateChapterList()
+                    Target.CHAPTERS -> {
+                        updateChapterList()
+                        recordScheduledChecks()
+                    }
                     Target.COVERS -> updateCovers()
                     // SY -->
                     Target.SYNC_FOLLOWS -> syncFollows()
@@ -254,11 +264,21 @@ class LibraryUpdateJob(private val context: Context, workerParams: WorkerParamet
             // SY <--
             val includedCategories = libraryPreferences.updateCategories().get().map { it.toLong() }.toSet()
             val excludedCategories = libraryPreferences.updateCategoriesExclude().get().map { it.toLong() }.toSet()
+            val automatic = WORK_NAME_AUTO in tags && target == Target.CHAPTERS
+            if (automatic) {
+                val now = Instant.now().toEpochMilli()
+                val hours = libraryPreferences.autoUpdateInterval().get()
+                dueCategories = Injekt.get<GetCategories>().await().filter {
+                    (includedCategories.isEmpty() || it.id in includedCategories) &&
+                        it.id !in excludedCategories &&
+                        it.updateCadence.isDue(now, it.lastScheduledCheck, hours)
+                }.associateBy { it.id }
+            }
 
             libraryManga.filter {
                 val included = includedCategories.isEmpty() || it.categories.intersect(includedCategories).isNotEmpty()
                 val excluded = it.categories.intersect(excludedCategories).isNotEmpty()
-                included && !excluded
+                included && !excluded && (!automatic || it.categories.any(dueCategories::containsKey))
             }
             // SY -->
         } else {
@@ -365,6 +385,17 @@ class LibraryUpdateJob(private val context: Context, workerParams: WorkerParamet
                     .groupBy { it.second }
                     .map { (reason, entries) -> "$reason: [${entries.map { it.first.title }.sorted().joinToString()}]" }
                     .joinToString()
+            }
+        }
+    }
+
+    private suspend fun recordScheduledChecks() {
+        if (dueCategories.isEmpty()) return
+        val attemptedCategories = mangaToUpdate.flatMap { it.categories }.toSet()
+        val now = Instant.now().toEpochMilli()
+        Injekt.get<DatabaseHandler>().await(inTransaction = true) {
+            dueCategories.values.filter { it.id in attemptedCategories }.forEach {
+                categoriesQueries.recordScheduledCategoryCheck(now, it.id, it.updateCadence.storedValue, it.lastScheduledCheck)
             }
         }
     }
@@ -603,6 +634,7 @@ class LibraryUpdateJob(private val context: Context, workerParams: WorkerParamet
         } else {
             libraryPreferences.failedUpdatesMangaIds().delete()
         }
+        WebhookNotifications(context).notify(WebhookEvent.LIBRARY_UPDATE, count = newUpdates.sumOf { it.second.size })
     }
 
     private fun downloadChapters(manga: Manga, chapters: List<Chapter>) {
@@ -965,7 +997,7 @@ class LibraryUpdateJob(private val context: Context, workerParams: WorkerParamet
                     .build()
 
                 val request = PeriodicWorkRequestBuilder<LibraryUpdateJob>(
-                    interval.toLong(),
+                    interval.coerceAtMost(24).toLong(),
                     TimeUnit.HOURS,
                     10,
                     TimeUnit.MINUTES,

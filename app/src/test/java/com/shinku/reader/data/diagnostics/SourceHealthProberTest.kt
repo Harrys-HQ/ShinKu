@@ -393,15 +393,19 @@ class SourceHealthProberTest {
 
             model.requestAiExplanation()
             val pendingDeclined = checkNotNull(model.state.value.pendingAiConsent)
-            assertFalse(pendingDeclined.prompt.contains("leak-token"))
             assertTrue(pendingDeclined.destination.startsWith(origin))
+            model.confirmAiExplanation(pendingDeclined, emptySet())
+            assertTrue(requests.isEmpty())
             model.dismissAiConsent()
             assertNull(model.state.value.pendingAiConsent)
             assertTrue(requests.isEmpty())
 
             model.requestAiExplanation()
-            val expectedPrompt = checkNotNull(model.state.value.pendingAiConsent).prompt
-            model.confirmAiExplanation()
+            val pending = checkNotNull(model.state.value.pendingAiConsent)
+            val sections = setOf(DiagnosticSectionId.SOURCE_HEALTH)
+            val expectedPrompt = com.shinku.reader.domain.diagnostics.DiagnosticReportBuilder.buildAiAdvisoryPrompt(pending.report, sections)
+            assertFalse(expectedPrompt.contains("leak-token"))
+            model.confirmAiExplanation(pending, sections)
             val aiDeadline = System.currentTimeMillis() + 5_000L
             while (model.state.value.aiSummary == null && System.currentTimeMillis() < aiDeadline) {
                 delay(10)

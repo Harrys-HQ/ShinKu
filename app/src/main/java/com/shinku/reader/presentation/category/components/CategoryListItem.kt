@@ -45,6 +45,8 @@ fun ReorderableCollectionItemScope.CategoryListItem(
     titleCount: Long,
     onRename: () -> Unit,
     onDelete: () -> Unit,
+    parentName: String?,
+    onSetParent: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Surface(
@@ -82,6 +84,13 @@ fun ReorderableCollectionItemScope.CategoryListItem(
             )
             Column(Modifier.weight(1f)) {
                 Text(category.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                if (parentName != null) {
+                    Text(
+                        stringResource(MR.strings.category_parent_summary, parentName),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 Text(
                     pluralStringResource(MR.plurals.category_titles, titleCount.toInt(), titleCount),
                     style = MaterialTheme.typography.bodySmall,
@@ -101,6 +110,13 @@ fun ReorderableCollectionItemScope.CategoryListItem(
                     Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(MR.strings.label_more))
                 }
                 DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(MR.strings.category_parent_title)) },
+                        onClick = {
+                            expanded = false
+                            onSetParent()
+                        },
+                    )
                     DropdownMenuItem(
                         text = { Text(stringResource(MR.strings.action_delete)) },
                         leadingIcon = { Icon(Icons.Outlined.Delete, contentDescription = null) },

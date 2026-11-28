@@ -42,9 +42,13 @@ import com.shinku.reader.domain.chapter.interactor.UpdateChapter
 import com.shinku.reader.domain.chapter.model.ChapterUpdate
 import com.shinku.reader.domain.library.service.LibraryPreferences
 import com.shinku.reader.domain.manga.interactor.GetManga
+import com.shinku.reader.domain.manga.interactor.GetMergeGroupMemberships
+import com.shinku.reader.domain.track.interactor.GetTracks
 import com.shinku.reader.domain.source.service.SourceManager
 import com.shinku.reader.domain.updates.interactor.GetUpdates
 import com.shinku.reader.domain.updates.model.UpdatesWithRelations
+import com.shinku.reader.ui.library.LibraryDuplicateScanner
+import com.shinku.reader.ui.library.seriesIdentities
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.time.ZonedDateTime
@@ -82,9 +86,19 @@ class UpdatesScreenModel(
         screenModelScope.launchIO {
             // Set date limit for recent chapters
             val limit = ZonedDateTime.now().minusMonths(3).toInstant()
+            val canonicalUpdates = combine(
+                getUpdates.subscribe(limit).distinctUntilChanged(),
+                Injekt.get<GetMergeGroupMemberships>().subscribe(),
+            ) { updates, memberships ->
+                val titles = updates.associate { it.mangaId to it.mangaTitle }
+                val getTracks = Injekt.get<GetTracks>()
+                val tracks = titles.keys.chunked(900).flatMap { getTracks.await(it).entries }.associate { it.toPair() }
+                val identities = seriesIdentities(titles, memberships, tracks)
+                deduplicateChapterUpdates(updates, identities) { sourceManager.get(it)?.lang }
+            }
 
             combine(
-                getUpdates.subscribe(limit).distinctUntilChanged(),
+                canonicalUpdates,
                 downloadCache.changes,
                 downloadManager.queueState,
             ) { updates, _, _ -> updates }
@@ -412,6 +426,32 @@ class UpdatesScreenModel(
         data object InternalError : Event
         data class LibraryUpdateTriggered(val started: Boolean) : Event
     }
+}
+
+private data class ChapterUpdateIdentity(val seriesId: Long, val chapter: String, val scanlator: String?, val language: String)
+
+internal fun deduplicateChapterUpdates(
+    updates: List<UpdatesWithRelations>,
+    seriesIdentities: Map<Long, Long>,
+    sourceLanguage: (Long) -> String?,
+): List<UpdatesWithRelations> {
+    val languages = mutableMapOf<Long, String>()
+    val seen = mutableMapOf<ChapterUpdateIdentity, Long>()
+    return updates.sortedWith(compareByDescending<UpdatesWithRelations> { it.dateFetch }.thenByDescending { it.chapterId })
+        .distinctBy { it.chapterId }
+        .filter { update ->
+            val chapter = LibraryDuplicateScanner.normalizeTitle(update.chapterName)
+            if (chapter.isEmpty()) return@filter true
+            val language = languages.getOrPut(update.sourceId) { sourceLanguage(update.sourceId) ?: update.sourceId.toString() }
+            val key = ChapterUpdateIdentity(
+                seriesIdentities[update.mangaId] ?: update.mangaId,
+                chapter,
+                update.scanlator?.let(LibraryDuplicateScanner::normalizeTitle),
+                language,
+            )
+            // Keep individual releases from the selected source; collapse the same chapter across duplicate series.
+            seen.getOrPut(key) { update.mangaId } == update.mangaId
+        }
 }
 
 @Immutable

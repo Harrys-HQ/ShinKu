@@ -105,7 +105,7 @@ class SuggestedTitlesScreen(
                             .removePrefix("Top ")
                             .removeSuffix(" Titles")
                             .trim()
-                        if (searchGenre.isNotBlank() && searchGenre != "Titles For You" && searchGenre != "Recommendations") {
+                        if (mode != "personalized" && searchGenre.isNotBlank() && searchGenre != "Titles For You" && searchGenre != "Recommendations") {
                             AppBarActions(
                                 persistentListOf(
                                     AppBar.Action(

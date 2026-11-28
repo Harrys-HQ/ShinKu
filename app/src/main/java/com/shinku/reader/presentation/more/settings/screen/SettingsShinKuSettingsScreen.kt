@@ -52,6 +52,8 @@ import com.shinku.reader.ui.reader.setting.ReaderBottomButton
 import com.shinku.reader.ui.reader.setting.ReaderPreferences
 import com.shinku.reader.ui.reader.viewer.pager.PagerConfig
 import com.shinku.reader.ui.diagnostics.AppDiagnosticsScreen
+import com.shinku.reader.ui.notification.WebhookSettingsScreen
+import com.shinku.reader.ui.category.CategoryUpdateScheduleScreen
 import com.shinku.reader.ui.sourcehealth.SourceHealthScreen
 import com.shinku.reader.util.system.toast
 import eu.kanade.tachiyomi.network.NetworkHelper
@@ -143,6 +145,10 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
         return Preference.PreferenceGroup(
             title = "Maintenance & Tools",
             preferenceItems = persistentListOf(
+                Preference.PreferenceItem.TextPreference(
+                    title = stringResource(MR.strings.webhook_settings_title),
+                    onClick = { navigator.push(WebhookSettingsScreen()) },
+                ),
                 Preference.PreferenceItem.TextPreference(
                     title = stringResource(MR.strings.pref_smart_categorizer),
                     subtitle = stringResource(MR.strings.pref_smart_categorizer_summary),
@@ -780,6 +786,11 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
         return Preference.PreferenceGroup(
             title = stringResource(MR.strings.label_library),
             preferenceItems = persistentListOf(
+                Preference.PreferenceItem.TextPreference(
+                    title = stringResource(MR.strings.library_category_cadence_title),
+                    subtitle = stringResource(MR.strings.library_category_cadence_summary),
+                    onClick = { navigator.push(CategoryUpdateScheduleScreen()) },
+                ),
                 Preference.PreferenceItem.TextPreference(
                     title = stringResource(MR.strings.cover_based_app_theme),
                     subtitle = stringResource(MR.strings.cover_based_app_theme_summary),

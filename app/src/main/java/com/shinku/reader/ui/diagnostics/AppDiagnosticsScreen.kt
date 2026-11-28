@@ -99,8 +99,8 @@ class AppDiagnosticsScreen : Screen() {
         state.pendingAiConsent?.let { pending ->
             DiagnosticsAiConsentDialog(
                 destination = pending.destination,
-                prompt = pending.prompt,
-                onConfirm = screenModel::confirmAiExplanation,
+                report = pending.report,
+                onConfirm = { screenModel.confirmAiExplanation(pending, it) },
                 onDismissRequest = screenModel::dismissAiConsent,
             )
         }

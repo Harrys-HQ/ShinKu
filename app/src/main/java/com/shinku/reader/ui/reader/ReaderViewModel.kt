@@ -46,6 +46,8 @@ import com.shinku.reader.domain.history.model.HistoryUpdate
 import com.shinku.reader.domain.library.service.LibraryPreferences
 import com.shinku.reader.domain.manga.interactor.GetFlatMetadataById
 import com.shinku.reader.domain.manga.interactor.GetManga
+import com.shinku.reader.data.notification.WebhookEvent
+import com.shinku.reader.data.notification.WebhookNotifications
 import com.shinku.reader.domain.manga.interactor.GetMergedMangaById
 import com.shinku.reader.domain.manga.interactor.GetMergedReferencesById
 import com.shinku.reader.domain.manga.interactor.SetMangaViewerFlags
@@ -55,6 +57,8 @@ import com.shinku.reader.domain.manga.model.readingMode
 import com.shinku.reader.domain.manga.model.toSManga
 import com.shinku.reader.domain.source.interactor.GetIncognitoState
 import com.shinku.reader.domain.source.interactor.GeminiVibeSearch
+import com.shinku.reader.domain.source.interactor.RemoteAiContext
+import com.shinku.reader.domain.source.interactor.RemoteAiPrompt
 import com.shinku.reader.domain.source.interactor.TranslationGlossary
 import com.shinku.reader.domain.source.interactor.translateLocally
 import com.shinku.reader.domain.source.interactor.translationCacheKey
@@ -99,6 +103,7 @@ import com.shinku.reader.util.system.getBitmapOrNull
 import dev.icerock.moko.resources.StringResource
 import eu.kanade.tachiyomi.source.local.isLocal
 import eu.kanade.tachiyomi.source.model.Page
+import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.source.online.MetadataSource
 import eu.kanade.tachiyomi.source.online.all.MergedSource
@@ -895,6 +900,7 @@ class ReaderViewModel(
 
         if (!incognitoMode && page.status !is Page.State.Error) {
             readerChapter.chapter.last_page_read = pageIndex
+            val wasRead = readerChapter.chapter.read
 
             // SY -->
             if (
@@ -917,6 +923,9 @@ class ReaderViewModel(
                     lastPageRead = pageIndex.toLong(),
                 ),
             )
+            if (!wasRead && readerChapter.chapter.read) {
+                notifyChapterRead(readerChapter)
+            }
 
             // SY -->
             // Check if syncing is enabled for chapter open:
@@ -925,6 +934,24 @@ class ReaderViewModel(
             }
             // SY <--
         }
+    }
+
+    private suspend fun notifyChapterRead(readerChapter: ReaderChapter) {
+        val webhooks = WebhookNotifications(app)
+        if (!webhooks.enabled) return
+        val mangaId = readerChapter.chapter.manga_id ?: return
+        val series = getManga.await(mangaId) ?: return
+        val chapters = try {
+            getChaptersByMangaId.await(series.id, applyScanlatorFilter = true)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            return
+        }
+        if (chapters.none { it.id == readerChapter.chapter.id && it.read }) return
+        webhooks.notify(WebhookEvent.CHAPTER_READ, series.title)
+        val completed = series.status.toInt() in setOf(SManga.COMPLETED, SManga.PUBLISHING_FINISHED)
+        if (completed && chapters.all { it.read }) webhooks.notify(WebhookEvent.SERIES_FINISHED, series.title)
     }
 
     private suspend fun updateChapterProgressOnComplete(readerChapter: ReaderChapter) {
@@ -1422,7 +1449,7 @@ class ReaderViewModel(
     fun closeDialog() {
         val dialog = state.value.dialog
         if (dialog is Dialog.RemoteTranslationConsent) {
-            answerRemoteTranslation(dialog, false)
+            answerRemoteTranslation(dialog, null)
             return
         }
         if (dialog == Dialog.AiProcessing) {
@@ -1437,27 +1464,27 @@ class ReaderViewModel(
     fun setReaderForeground(foreground: Boolean) {
         readerForeground = foreground
         if (!foreground) {
-            (state.value.dialog as? Dialog.RemoteTranslationConsent)?.decision?.complete(false)
+            (state.value.dialog as? Dialog.RemoteTranslationConsent)?.decision?.complete(null)
         }
     }
 
-    fun answerRemoteTranslation(request: Dialog.RemoteTranslationConsent, approved: Boolean) {
+    fun answerRemoteTranslation(request: Dialog.RemoteTranslationConsent, selected: Set<RemoteAiContext>?) {
         if (state.value.dialog === request) {
-            request.decision.complete(approved && readerForeground)
+            request.decision.complete(selected?.takeIf { readerForeground && request.prompt.canSend(it) })
         }
     }
 
-    private suspend fun authorizeRemoteTranslation(destination: String, prompt: String): Boolean =
+    private suspend fun authorizeRemoteTranslation(destination: String, prompt: RemoteAiPrompt): Set<RemoteAiContext>? =
         authorizeRemoteContext(destination, prompt, MR.strings.reader_remote_translation_title)
 
     private suspend fun authorizeRemoteContext(
         destination: String,
-        prompt: String,
+        prompt: RemoteAiPrompt,
         title: dev.icerock.moko.resources.StringResource,
-    ): Boolean {
+    ): Set<RemoteAiContext>? {
         val request = Dialog.RemoteTranslationConsent(destination, prompt, title)
         var previous: Dialog? = null
-        var approved = false
+        var approved: Set<RemoteAiContext>? = null
         try {
             withUIContext {
                 val dialog = state.value.dialog
@@ -1466,11 +1493,11 @@ class ReaderViewModel(
                     mutableState.update { it.copy(dialog = request) }
                 }
             }
-            if (previous == null) return false
+            if (previous == null) return null
             approved = kotlinx.coroutines.coroutineScope {
                 val observeDismissal = launch {
                     state.first { it.dialog !== request }
-                    request.decision.complete(false)
+                    request.decision.complete(null)
                 }
                 try {
                     request.decision.await()
@@ -1482,7 +1509,7 @@ class ReaderViewModel(
         } finally {
             kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable + Dispatchers.Main.immediate) {
                 mutableState.update {
-                    if (it.dialog === request) it.copy(dialog = previous.takeIf { approved }) else it
+                    if (it.dialog === request) it.copy(dialog = previous.takeIf { approved != null }) else it
                 }
             }
         }
@@ -2959,10 +2986,10 @@ class ReaderViewModel(
         data object AiProcessing : Dialog
         class RemoteTranslationConsent(
             val destination: String,
-            val prompt: String,
+            val prompt: RemoteAiPrompt,
             val title: dev.icerock.moko.resources.StringResource,
         ) : Dialog {
-            internal val decision = CompletableDeferred<Boolean>()
+            internal val decision = CompletableDeferred<Set<RemoteAiContext>?>()
         }
         data class AiInsight(val title: String, val content: String) : Dialog
         data object TranslationLanguageSelect : Dialog

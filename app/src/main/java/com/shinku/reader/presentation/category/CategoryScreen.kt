@@ -45,6 +45,7 @@ fun CategoryScreen(
     onClickDelete: (Category) -> Unit,
     onChangeOrder: (Category, Int) -> Unit,
     navigateUp: () -> Unit,
+    onClickSetParent: (Category) -> Unit = {},
 ) {
     val lazyListState = rememberLazyListState()
     Scaffold(
@@ -65,6 +66,7 @@ fun CategoryScreen(
             onClickRename = onClickRename,
             onClickDelete = onClickDelete,
             onChangeOrder = onChangeOrder,
+            onClickSetParent = onClickSetParent,
         )
     }
 }
@@ -79,8 +81,10 @@ private fun CategoryContent(
     onClickRename: (Category) -> Unit,
     onClickDelete: (Category) -> Unit,
     onChangeOrder: (Category, Int) -> Unit,
+    onClickSetParent: (Category) -> Unit,
 ) {
     val categoriesState = remember { categories.toMutableStateList() }
+    val names = remember(categories) { categories.associate { it.id to it.name } }
     val reorderableState = rememberReorderableLazyListState(lazyListState, paddingValues) { from, to ->
         // Header and Add are list items too; persist category positions, not lazy-list indices.
         val fromIndex = categoriesState.indexOfFirst { it.key == from.key }
@@ -131,6 +135,8 @@ private fun CategoryContent(
                     titleCount = titleCounts[category.id] ?: 0L,
                     onRename = { onClickRename(category) },
                     onDelete = { onClickDelete(category) },
+                    parentName = names[category.parentId],
+                    onSetParent = { onClickSetParent(category) },
                 )
             }
         }

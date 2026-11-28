@@ -41,6 +41,9 @@ import com.shinku.reader.domain.source.service.FeedLimits
 import com.shinku.reader.domain.source.service.SourceManager
 import com.shinku.reader.domain.source.service.SourcePreferences
 import com.shinku.reader.presentation.browse.FeedItemUI
+import com.shinku.reader.domain.manga.interactor.GetMergeGroupMemberships
+import com.shinku.reader.domain.track.interactor.GetTracks
+import com.shinku.reader.ui.library.seriesIdentities
 import com.shinku.reader.util.system.LocaleHelper
 import eu.kanade.tachiyomi.source.CatalogueSource
 import eu.kanade.tachiyomi.source.model.FilterList
@@ -477,6 +480,26 @@ open class FeedScreenModel(
                         }
                     }
                     jobs.awaitAll()
+                    val candidates = (popular.flatMap { it } + latest.flatMap { it } + behavior.flatMap { it }).distinctBy { it.id }
+                    val historyIds = getHistory.subscribeRecent(20).first().map { it.mangaId }.distinct()
+                    val byId = libraryManga.associateBy { it.id }
+                    val recent = historyIds.mapNotNull(byId::get)
+                    val titles = (candidates + libraryManga).associate { it.id to it.title }
+                    val getTracks = Injekt.get<GetTracks>()
+                    val tracks = titles.keys.chunked(900).flatMap { getTracks.await(it).entries }.associate { it.toPair() }
+                    val identities = seriesIdentities(titles, Injekt.get<GetMergeGroupMemberships>().await(), tracks)
+                    mutableState.updateIfActive {
+                        val featured = it.featuredManga.distinctBy { title -> identities[title.id] ?: title.id }
+                        val featuredIds = featured.mapTo(hashSetOf()) { title -> identities[title.id] ?: title.id }
+                        it.copy(
+                            featuredManga = featured.toImmutableList(),
+                            forYouManga = it.forYouManga
+                                .distinctBy { title -> identities[title.id] ?: title.id }
+                                .filterNot { title -> (identities[title.id] ?: title.id) in featuredIds }
+                                .toImmutableList(),
+                            personalizedSections = personalizedSections(candidates, libraryManga, recent, bestGenres, identities),
+                        )
+                    }
                     if (state.value.featuredManga.isEmpty()) fallbackToLibraryFeatured(libraryManga)
                 }
             } else if (state.value.featuredManga.isEmpty()) {
@@ -981,6 +1004,7 @@ data class FeedScreenState(
     val recommendations: kotlinx.collections.immutable.ImmutableList<DomainManga>? = null,
     val featuredManga: kotlinx.collections.immutable.ImmutableList<DomainManga> = kotlinx.collections.immutable.persistentListOf(),
     val forYouManga: kotlinx.collections.immutable.ImmutableList<DomainManga> = kotlinx.collections.immutable.persistentListOf(),
+    val personalizedSections: ImmutableList<SuggestionSection> = persistentListOf(),
     val isLoadingAiRecommendations: Boolean = false,
     val genreSections: kotlinx.collections.immutable.ImmutableMap<String, kotlinx.collections.immutable.ImmutableList<DomainManga>> = kotlinx.collections.immutable.persistentMapOf(),
     val selectedGenre: String? = null,
@@ -1002,6 +1026,7 @@ data class FeedScreenState(
             addAll(featuredManga)
             addAll(selectedGenreManga.orEmpty())
             addAll(forYouManga)
+            personalizedSections.forEach { addAll(it.titles) }
             addAll(recommendations.orEmpty())
             genreSections.values.forEach { addAll(it) }
         }
@@ -1014,6 +1039,7 @@ data class FeedScreenState(
         get() = if (isGlobalTab) {
             featuredManga.isNotEmpty() ||
                 forYouManga.isNotEmpty() ||
+                personalizedSections.isNotEmpty() ||
                 genreSections.isNotEmpty() ||
                 selectedGenreManga != null ||
                 !recommendations.isNullOrEmpty() ||

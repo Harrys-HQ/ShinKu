@@ -1,8 +1,7 @@
 package com.shinku.reader.domain.ai.interactor
 
 import com.shinku.reader.domain.ai.model.MangaEmbedding
-import com.shinku.reader.domain.category.interactor.CreateCategoryWithName
-import com.shinku.reader.domain.category.repository.CategoryRepository
+import com.shinku.reader.domain.library.service.LibraryPreferences
 import com.shinku.reader.domain.manga.repository.MangaRepository
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -11,39 +10,56 @@ import kotlin.random.Random
 
 class AiClustering(
     private val mangaRepository: MangaRepository,
-    private val categoryRepository: CategoryRepository,
-    private val createCategoryWithName: CreateCategoryWithName,
+    private val libraryPreferences: LibraryPreferences,
     private val getMangaEmbeddings: GetMangaEmbeddings,
 ) {
-    suspend fun await() {
+    data class Group(val name: String, val members: List<Member>)
+    data class Member(val id: Long, val title: String)
+
+    val hasAppliedGroups get() = mangaRepository.hasGeneratedCategories()
+
+    suspend fun preview(): List<Group> {
+        val favorites = mangaRepository.getFavorites().associateBy { it.id }
         val embeddings = getMangaEmbeddings.all()
-            .filter { it.embedding.isNotEmpty() }
+            .filter {
+                favorites[it.mangaId]?.lastMetadataUpdate == it.lastMetadataUpdate &&
+                    it.embedding.all(Float::isFinite) && it.embedding.any { value -> value != 0f }
+            }
             .sortedBy { it.mangaId }
-        if (embeddings.size < 10) return // Not enough data to cluster
+            .groupBy { it.embedding.size }
+            .maxByOrNull { it.value.size }?.value.orEmpty()
+        if (embeddings.size < 10) return emptyList()
 
         val k = (sqrt(embeddings.size.toDouble()) / 2).toInt().coerceIn(3, 8)
         val clusters = kMeans(embeddings, k)
-        val mangaById = mangaRepository.getMangaByIds(embeddings.map { it.mangaId }).associateBy { it.id }
-        val categoriesByName = categoryRepository.getAll().associateBy { it.name }.toMutableMap()
-
-        clusters.forEachIndexed { index, cluster ->
+        val groups = linkedMapOf<String, MutableList<Member>>()
+        clusters.forEach { cluster ->
             currentCoroutineContext().ensureActive()
-            val mangaInCluster = cluster.mapNotNull { mangaById[it.mangaId] }
-            if (mangaInCluster.isEmpty()) return@forEachIndexed
+            val mangaInCluster = cluster.map { favorites.getValue(it.mangaId) }
+            if (mangaInCluster.isEmpty()) return@forEach
 
             val dominantGenre = mangaInCluster
                 .flatMap { it.genre.orEmpty() }
                 .groupingBy { it }
                 .eachCount()
-                .maxByOrNull { it.value }?.key ?: "Cluster ${index + 1}"
-
-            val categoryName = "AI: $dominantGenre"
-            val category = categoriesByName[categoryName] ?: when (val result = createCategoryWithName.await(categoryName)) {
-                is CreateCategoryWithName.Result.Success -> result.category.also { categoriesByName[categoryName] = it }
-                is CreateCategoryWithName.Result.InternalError -> throw result.error
-            }
-            mangaRepository.addMangaToCategory(mangaInCluster.map { it.id }, category.id)
+                .maxByOrNull { it.value }?.key ?: "Group ${groups.size + 1}"
+            groups.getOrPut("AI: $dominantGenre", ::mutableListOf)
+                .addAll(mangaInCluster.map { Member(it.id, it.title) })
         }
+        return groups.map { (name, members) -> Group(name, members) }
+    }
+
+    suspend fun apply(groups: List<Group>) {
+        if (groups.isEmpty()) return
+        val sorting = libraryPreferences.sortingMode().get()
+        mangaRepository.replaceGeneratedCategories(
+            groups.associate { it.name to it.members.map(Member::id) },
+            sorting.type.flag or sorting.direction.flag,
+        )
+    }
+
+    suspend fun undo() {
+        mangaRepository.undoGeneratedCategories()
     }
 
     private suspend fun kMeans(embeddings: List<MangaEmbedding>, k: Int): List<List<MangaEmbedding>> {
@@ -90,6 +106,7 @@ class AiClustering(
             normA += a[i] * a[i]
             normB += b[i] * b[i]
         }
-        return 1f - (dot / (sqrt(normA) * sqrt(normB)))
+        val magnitude = sqrt(normA) * sqrt(normB)
+        return if (magnitude > 0f) 1f - dot / magnitude else 1f
     }
 }

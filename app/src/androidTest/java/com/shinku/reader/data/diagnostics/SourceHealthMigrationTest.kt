@@ -35,6 +35,8 @@ class SourceHealthMigrationTest {
                     """.trimIndent(),
                 )
                 db.execSQL("INSERT INTO source_health VALUES (42, 100, 200, 3, 5, 125, 'legacy failure')")
+                db.execSQL("CREATE TABLE categories (_id INTEGER PRIMARY KEY, name TEXT NOT NULL, sort INTEGER NOT NULL, flags INTEGER NOT NULL, manga_order TEXT NOT NULL)")
+                db.execSQL("CREATE TABLE mangas_categories (_id INTEGER PRIMARY KEY, manga_id INTEGER NOT NULL, category_id INTEGER NOT NULL)")
                 db.version = 44
             }
             val driver = AndroidSqliteDriver(Database.Schema, context, name)

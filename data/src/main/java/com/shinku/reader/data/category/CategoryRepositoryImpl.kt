@@ -4,6 +4,7 @@ import com.shinku.reader.data.Database
 import com.shinku.reader.data.DatabaseHandler
 import com.shinku.reader.domain.category.model.Category
 import com.shinku.reader.domain.category.model.CategoryUpdate
+import com.shinku.reader.domain.category.model.CategoryUpdateCadence
 import com.shinku.reader.domain.category.repository.CategoryRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -11,6 +12,13 @@ import kotlinx.coroutines.flow.map
 class CategoryRepositoryImpl(
     private val handler: DatabaseHandler,
 ) : CategoryRepository {
+
+    override suspend fun setParent(categoryId: Long, parentId: Long?): Boolean =
+        handler.await(inTransaction = true) {
+            categoriesQueries.setParent(parentId = parentId, categoryId = categoryId)
+            val category = categoriesQueries.getCategory(categoryId).executeAsOneOrNull()
+            category != null && category.parent_id == parentId
+        }
 
     override suspend fun get(id: Long): Category? {
         return handler.awaitOneOrNull { categoriesQueries.getCategory(id, CategoryMapper::mapCategory) }
@@ -49,6 +57,10 @@ class CategoryRepositoryImpl(
                 order = category.order,
                 flags = category.flags,
             )
+            if (category.updateCadence != CategoryUpdateCadence.GLOBAL) {
+                val id = categoriesQueries.selectLastInsertedRowId().executeAsOne()
+                updatePartialBlocking(CategoryUpdate(id, updateCadence = category.updateCadence))
+            }
             categoriesQueries.selectLastInsertedRowId()
         }
     }
@@ -73,6 +85,7 @@ class CategoryRepositoryImpl(
             name = update.name,
             order = update.order,
             flags = update.flags,
+            updateCadence = update.updateCadence?.storedValue,
             categoryId = update.id,
         )
     }

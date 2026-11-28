@@ -1,5 +1,14 @@
 # ShinKu Changelog
 
+## 2.8.6 (2026-11-29)
+
+- **Library organization.** Preview on-device AI groups before applying them, rerun grouping, or undo generated memberships. Set daily, weekly, global, or manual-only update schedules per category and organize categories under a single parent. Native backups keep schedules and parent relationships.
+- **Browse and Extensions.** Add multiple titles from Source Browse, Global Search, or Feed. Reorder Browse tabs, inspect available extension details, and queue extension installs and updates.
+- **Discover and Updates.** Browse on-device suggestions based on related series, recent reads, sources, and genres. Discover and Updates suppress recognized duplicates while keeping distinct chapter releases available. Expand grouped updates for individual read and download actions.
+- **Reader and AI privacy.** Resume at the saved page, manage a series glossary, and keep translated overlays tied to the correct image or crop. Choose what context to include and review the sanitized prompt and destination before sending cloud AI requests.
+- **Diagnostics and notifications.** Review local source, extension, and repository health. Optionally send chapter, library update, and backup notifications to Discord or an HTTPS JSON webhook.
+- **Restore and reliability.** Restore reading history faster on large libraries, skip identical extension repositories, and limit extension index size. Missing recommendations and unsupported tracker searches are handled gracefully.
+
 ## 2.8.6-preview.4 (2026-11-27)
 
 - **Extension repositories (#53, #57)**. Restoring a repository with the original URL and signing key skips an existing entry. Extension index loading now limits the size of protobuf, gzip, and JSON payloads.

@@ -37,6 +37,9 @@ interface MangaRepository {
     suspend fun setMangaCategories(mangaId: Long, categoryIds: List<Long>)
 
     suspend fun addMangaToCategory(mangaIds: List<Long>, categoryId: Long)
+    suspend fun replaceGeneratedCategories(groups: Map<String, List<Long>>, flags: Long)
+    suspend fun undoGeneratedCategories()
+    fun hasGeneratedCategories(): Flow<Boolean>
 
     suspend fun update(update: MangaUpdate): Boolean
 

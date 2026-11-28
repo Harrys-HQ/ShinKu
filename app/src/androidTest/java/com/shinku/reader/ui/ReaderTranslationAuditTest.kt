@@ -14,7 +14,10 @@ import androidx.compose.ui.Modifier
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.shinku.reader.domain.base.BasePreferences
+import com.shinku.reader.domain.source.interactor.RemoteAiContext
+import com.shinku.reader.domain.source.interactor.RemoteAiPrompt
 import com.shinku.reader.domain.source.interactor.TranslationGlossary
+import com.shinku.reader.presentation.components.SelectRemoteAiContextDialog
 import com.shinku.reader.presentation.reader.dialog.AreaOcrCropOverlay
 import com.shinku.reader.presentation.reader.dialog.AreaTranslationResultDialog
 import com.shinku.reader.presentation.reader.dialog.BatchTranslationProgressDialog
@@ -100,6 +103,29 @@ class ReaderTranslationAuditTest {
         assertEquals(0, sent.get())
         click("Send text")
         assertEquals(1, sent.get())
+    }
+
+    @Test fun optionalContextStartsDeselectedAndOnlyApprovedSectionsAppearInThePreview() {
+        val approved = java.util.concurrent.atomic.AtomicReference<Set<RemoteAiContext>?>()
+        val prompt = RemoteAiPrompt(
+            "Build suggestions",
+            mapOf(RemoteAiContext.READING_HISTORY to "History fixture", RemoteAiContext.GENRE_PREFERENCES to "Genre fixture"),
+        )
+        show {
+            SelectRemoteAiContextDialog(
+                destination = "fixture.example",
+                prompt = prompt,
+                title = "Fixture consent",
+                onDecision = approved::set,
+            )
+        }
+        await { has("Send text") && !target("Send text").isEnabled && has("Include favorite genres") }
+        assertTrue(nodes().none { it.text?.contains("History fixture") == true || it.text?.contains("Genre fixture") == true })
+        click("Include favorite genres")
+        await { nodes().any { it.text?.contains("Genre fixture") == true } }
+        assertTrue(nodes().none { it.text?.contains("History fixture") == true })
+        click("Send text")
+        await { approved.get() == setOf(RemoteAiContext.GENRE_PREFERENCES) }
     }
 
     @Test fun cloudChapterProgressKeepsCancelAvailableWithoutBackgroundAction() {

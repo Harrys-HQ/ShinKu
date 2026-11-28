@@ -39,6 +39,7 @@ import com.shinku.reader.presentation.core.theme.SanctuaryShapes
 import com.shinku.reader.ui.library.DuplicateMangaGroup
 import com.shinku.reader.ui.library.LibraryManagementScreenModel
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 
 enum class LibraryManagementTab {
     DUPLICATES,
@@ -60,6 +61,7 @@ fun LibraryManagementContent(
     onRequestResetIgnored: () -> Unit,
     onMigrateManga: (LibraryManga) -> Unit,
     onMigrateAll: (List<LibraryManga>) -> Unit,
+    onOpenAiGroups: () -> Unit,
 ) {
     Scaffold(
         topBar = { scrollBehavior ->
@@ -67,16 +69,13 @@ fun LibraryManagementContent(
                 title = stringResource(MR.strings.library_management_title),
                 navigateUp = onNavigateUp,
                 actions = {
-                    if (state.ignoredDuplicateCount > 0) {
-                        AppBarActions(
-                            persistentListOf(
-                                AppBar.OverflowAction(
-                                    title = stringResource(MR.strings.library_management_action_restore_ignored),
-                                    onClick = onRequestResetIgnored,
-                                ),
-                            ),
-                        )
+                    val actions = buildList {
+                        add(AppBar.OverflowAction(stringResource(MR.strings.library_ai_groups_title), onOpenAiGroups))
+                        if (state.ignoredDuplicateCount > 0) {
+                            add(AppBar.OverflowAction(stringResource(MR.strings.library_management_action_restore_ignored), onRequestResetIgnored))
+                        }
                     }
+                    AppBarActions(actions.toImmutableList())
                 },
                 scrollBehavior = scrollBehavior,
             )

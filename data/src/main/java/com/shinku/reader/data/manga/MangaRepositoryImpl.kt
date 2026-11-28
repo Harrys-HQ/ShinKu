@@ -5,6 +5,7 @@ import kotlinx.coroutines.flow.map
 import logcat.LogPriority
 import com.shinku.reader.core.common.util.system.logcat
 import com.shinku.reader.data.AndroidDatabaseHandler
+import com.shinku.reader.data.Database
 import com.shinku.reader.data.DatabaseHandler
 import com.shinku.reader.data.StringListColumnAdapter
 import com.shinku.reader.data.UpdateStrategyColumnAdapter
@@ -116,6 +117,45 @@ class MangaRepositoryImpl(
                 mangas_categoriesQueries.insertMissing(chunk, categoryId)
             }
         }
+    }
+
+    override suspend fun replaceGeneratedCategories(groups: Map<String, List<Long>>, flags: Long) {
+        handler.await(inTransaction = true) {
+            clearGeneratedCategories()
+            val favorites = ai_library_groupsQueries.getFavoriteIds().executeAsList().toHashSet()
+            val categories = categoriesQueries.getCategories().executeAsList()
+            val occupiedNames = categories.mapTo(hashSetOf()) { it.name.lowercase() }
+            var nextOrder = (categories.maxOfOrNull { it.order } ?: -1) + 1
+            groups.forEach { (baseName, ids) ->
+                val members = ids.filter { it in favorites }
+                if (members.isEmpty()) return@forEach
+                var name = baseName
+                var suffix = 2
+                while (!occupiedNames.add(name.lowercase())) {
+                    name = "$baseName (${suffix++})"
+                }
+                categoriesQueries.insert(name = name, order = nextOrder++, flags = flags)
+                val categoryId = categoriesQueries.selectLastInsertedRowId().executeAsOne()
+                ai_library_groupsQueries.recordCategory(categoryId, name)
+                members.chunked(900).forEach { mangas_categoriesQueries.insertMissing(it, categoryId) }
+                ai_library_groupsQueries.recordMemberships(categoryId)
+            }
+        }
+    }
+
+    override suspend fun undoGeneratedCategories() {
+        handler.await(inTransaction = true) { clearGeneratedCategories() }
+    }
+
+    override fun hasGeneratedCategories(): Flow<Boolean> =
+        handler.subscribeToOne { ai_library_groupsQueries.hasGeneratedGroups() }
+
+    private fun Database.clearGeneratedCategories() {
+        ai_library_groupsQueries.bumpAffectedVersions()
+        ai_library_groupsQueries.deleteGeneratedMemberships()
+        ai_library_groupsQueries.clearTrackedMemberships()
+        ai_library_groupsQueries.deleteUneditedEmptyCategories()
+        ai_library_groupsQueries.clearTrackedCategories()
     }
 
     override suspend fun update(update: MangaUpdate): Boolean {

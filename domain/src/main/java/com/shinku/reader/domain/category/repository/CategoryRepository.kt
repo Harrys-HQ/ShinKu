@@ -5,6 +5,7 @@ import com.shinku.reader.domain.category.model.CategoryUpdate
 import kotlinx.coroutines.flow.Flow
 
 interface CategoryRepository {
+    suspend fun setParent(categoryId: Long, parentId: Long?): Boolean
 
     suspend fun get(id: Long): Category?
 

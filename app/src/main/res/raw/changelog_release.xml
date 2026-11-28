@@ -1,5 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <changelog bulletedList="true">
+    <changelogversion versionName="2.8.6" changeDate="November 29, 2026">
+        <changelogtext>[b]Library organization[/b]. Preview and undo generated groups, set per-category update schedules, and organize categories under one parent. Backups keep schedules and parent relationships.</changelogtext>
+        <changelogtext>[b]Browse and Extensions[/b]. Add multiple titles, reorder Browse tabs, inspect available extension details, and queue installs and updates.</changelogtext>
+        <changelogtext>[b]Discover and Updates[/b]. See on-device recommendations and fewer recognized duplicate entries. Expand grouped chapter updates for individual actions.</changelogtext>
+        <changelogtext>[b]Reader and AI privacy[/b]. Resume at the saved page, use per-series translation glossaries, and choose which context to include in cloud AI requests.</changelogtext>
+        <changelogtext>[b]Diagnostics and notifications[/b]. Inspect source and extension health locally. Optionally send events to Discord or an HTTPS JSON webhook.</changelogtext>
+        <changelogtext>[b]Restore and reliability[/b]. Faster history restore, duplicate repository handling, bounded extension indexes, and more resilient recommendations and tracker searches.</changelogtext>
+    </changelogversion>
     <changelogversion versionName="2.8.6-preview.4" changeDate="November 27, 2026">
         <changelogtext>[b]Extension repositories (#53, #57)[/b]. Skip identical repositories during restore and cap extension index size.</changelogtext>
         <changelogtext>[b]Recommendations and trackers (#54, #55)[/b]. Handle missing titles and unsupported tracker searches gracefully.</changelogtext>

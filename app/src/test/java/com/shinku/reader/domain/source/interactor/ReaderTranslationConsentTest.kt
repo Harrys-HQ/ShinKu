@@ -80,10 +80,12 @@ class ReaderTranslationConsentTest {
                     model = "",
                 ) { destination, prompt ->
                     assertTrue(destination.startsWith(origin))
-                    assertTrue(prompt.contains("Recently read fixture"))
-                    assertTrue(prompt.contains("Fantasy"))
+                    assertFalse(prompt.render(emptySet()).contains("Recently read fixture"))
+                    val selected = prompt.render(setOf(RemoteAiContext.GENRE_PREFERENCES))
+                    assertFalse(selected.contains("Recently read fixture"))
+                    assertTrue(selected.contains("Fantasy"))
                     assertTrue(requests.isEmpty())
-                    false
+                    null
                 }
                 error("Declining should cancel library recommendations")
             } catch (_: ReaderTranslationDeclined) {
@@ -93,7 +95,7 @@ class ReaderTranslationConsentTest {
             try {
                 translator.translateBlocks(text, "Spanish", provider = provider) { _, _ ->
                     assertTrue(requests.isEmpty())
-                    false
+                    emptySet()
                 }
                 error("Declining should cancel translation")
             } catch (_: ReaderTranslationDeclined) {
@@ -104,12 +106,14 @@ class ReaderTranslationConsentTest {
             val result = translator.translateBlocks(text, "Spanish", glossary = glossary, provider = provider) { destination, prompt ->
                 assertTrue(destination.startsWith(origin))
                 assertTrue(requests.isEmpty())
-                assertTrue(prompt.contains("Hello!"))
-                assertTrue(prompt.contains("Preferred greeting"))
-                assertFalse(prompt.contains("example-secret"))
-                approvedPrompt = prompt
+                assertFalse(prompt.render(emptySet()).contains("Hello!"))
+                val selected = setOf(RemoteAiContext.TRANSLATION_INPUT)
+                approvedPrompt = prompt.render(selected)
+                assertTrue(approvedPrompt.contains("Hello!"))
+                assertTrue(approvedPrompt.contains("Preferred greeting"))
+                assertFalse(approvedPrompt.contains("example-secret"))
                 endpoint = "$origin/changed"
-                true
+                selected
             }
 
             val (path, cookie, body) = requests.remove()

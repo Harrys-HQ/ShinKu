@@ -36,9 +36,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,6 +57,7 @@ import com.shinku.reader.extension.model.InstallStep
 import com.shinku.reader.ui.browse.extension.canBatchInstall
 import com.shinku.reader.i18n.MR
 import com.shinku.reader.i18n.sy.SYMR
+import com.shinku.reader.presentation.browse.components.AvailableExtensionInfoDialog
 import com.shinku.reader.presentation.browse.components.BaseBrowseItem
 import com.shinku.reader.presentation.browse.components.ExtensionIcon
 import com.shinku.reader.presentation.components.WarningBanner
@@ -170,6 +173,17 @@ private fun ExtensionContent(
 ) {
     val context = LocalContext.current
     var trustState by remember { mutableStateOf<Extension.Untrusted?>(null) }
+    var availableDetailsKey by rememberSaveable { mutableStateOf<String?>(null) }
+    val availableDetails = availableDetailsKey?.let { key ->
+        state.items.values.asSequence().flatten().firstOrNull {
+            it.extension is Extension.Available && it.extension.pkgName == key
+        }
+    }
+    LaunchedEffect(availableDetailsKey, availableDetails, state.isSelecting, state.batchRunning) {
+        if (availableDetails == null || state.isSelecting || state.batchRunning) {
+            availableDetailsKey = null
+        }
+    }
     val installGranted = rememberRequestPackageInstallsPermissionState(initialValue = true)
     var selectedLang by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
 
@@ -320,7 +334,7 @@ private fun ExtensionContent(
                         if (state.isSelecting || state.batchRunning) {
                             onToggleSelection(it)
                         } else when (it) {
-                            is Extension.Available -> onInstallExtension(it)
+                            is Extension.Available -> availableDetailsKey = it.pkgName
                             is Extension.Installed -> onOpenExtension(it)
                             is Extension.Untrusted -> {
                                 trustState = it
@@ -354,6 +368,22 @@ private fun ExtensionContent(
                 )
             }
         }
+    }
+    if (availableDetails != null && !state.isSelecting && !state.batchRunning) {
+        val extension = availableDetails.extension as Extension.Available
+        AvailableExtensionInfoDialog(
+            extension = extension,
+            canInstall = availableDetails.installStep == InstallStep.Idle || availableDetails.installStep == InstallStep.Error,
+            onDismiss = { availableDetailsKey = null },
+            onInstall = {
+                availableDetailsKey = null
+                onInstallExtension(extension)
+            },
+            onOpenWebView = {
+                availableDetailsKey = null
+                onOpenWebView(extension)
+            },
+        )
     }
     if (trustState != null) {
         ExtensionTrustDialog(

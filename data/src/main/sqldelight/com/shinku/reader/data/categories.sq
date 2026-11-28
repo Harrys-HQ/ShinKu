@@ -6,8 +6,17 @@ CREATE TABLE categories(
     name TEXT NOT NULL,
     sort INTEGER NOT NULL,
     flags INTEGER NOT NULL,
-    manga_order TEXT AS List<Long> NOT NULL
+    manga_order TEXT AS List<Long> NOT NULL,
+    update_cadence INTEGER NOT NULL DEFAULT 0,
+    last_scheduled_check INTEGER NOT NULL DEFAULT 0,
+    parent_id INTEGER REFERENCES categories(_id) ON DELETE SET NULL
 );
+
+CREATE INDEX category_parent_idx ON categories(parent_id);
+
+CREATE TRIGGER detach_deleted_category_children AFTER DELETE ON categories BEGIN
+    UPDATE categories SET parent_id = NULL WHERE parent_id = old._id;
+END;
 
 -- Insert system category
 INSERT OR IGNORE INTO categories(_id, name, sort, flags, manga_order) VALUES (0, "", -1, 0, "");
@@ -21,7 +30,7 @@ BEGIN SELECT CASE
 END;
 
 getCategory:
-SELECT _id,name,sort,flags
+SELECT _id,name,sort,flags,update_cadence,last_scheduled_check,parent_id
 FROM categories
 WHERE _id = :id
 LIMIT 1;
@@ -31,7 +40,7 @@ SELECT
 _id AS id,
 name,
 sort AS `order`,
-flags
+flags, update_cadence, last_scheduled_check, parent_id
 FROM categories
 ORDER BY sort;
 
@@ -40,7 +49,7 @@ SELECT
 C._id AS id,
 C.name,
 C.sort AS `order`,
-C.flags
+C.flags, C.update_cadence, C.last_scheduled_check, C.parent_id
 FROM categories C
 JOIN mangas_categories MC
 ON C._id = MC.category_id
@@ -65,8 +74,27 @@ update:
 UPDATE categories
 SET name = coalesce(:name, name),
     sort = coalesce(:order, sort),
-    flags = coalesce(:flags, flags)
+    flags = coalesce(:flags, flags),
+    last_scheduled_check = CASE
+        WHEN :updateCadence IS NOT NULL AND update_cadence != :updateCadence THEN 0
+        ELSE last_scheduled_check
+    END,
+    update_cadence = coalesce(:updateCadence, update_cadence)
 WHERE _id = :categoryId;
+
+recordScheduledCategoryCheck:
+UPDATE categories SET last_scheduled_check = :checkedAt
+WHERE _id = :categoryId AND update_cadence = :updateCadence AND last_scheduled_check = :previousCheck;
+
+setParent:
+UPDATE categories SET parent_id = :parentId
+WHERE _id = :categoryId AND _id > 0 AND (
+    :parentId IS NULL OR (
+        _id != :parentId AND :parentId > 0
+        AND EXISTS (SELECT 1 FROM categories AS parent WHERE parent._id = :parentId AND parent.parent_id IS NULL)
+        AND NOT EXISTS (SELECT 1 FROM categories AS child WHERE child.parent_id = :categoryId)
+    )
+);
 
 updateAllFlags:
 UPDATE categories SET

@@ -12,8 +12,12 @@ class CategoriesBackupCreator(
 ) {
 
     suspend operator fun invoke(): List<BackupCategory> {
-        return getCategories.await()
-            .filterNot(Category::isSystemCategory)
-            .map(backupCategoryMapper)
+        val categories = getCategories.await().filterNot(Category::isSystemCategory)
+        val names = categories.associate { it.id to it.name }
+        return categories.map { category ->
+            backupCategoryMapper(category).apply {
+                parentCategoryName = names[category.parentId].orEmpty()
+            }
+        }
     }
 }

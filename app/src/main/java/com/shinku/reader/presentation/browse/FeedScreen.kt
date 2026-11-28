@@ -290,6 +290,31 @@ fun FeedScreen(
                         }
                     }
 
+                    state.personalizedSections.forEach { section ->
+                        item(key = "personalized_${section.type}") {
+                            val title = stringResource(
+                                when (section.type) {
+                                    com.shinku.reader.ui.browse.feed.SuggestionType.FRANCHISE -> MR.strings.discover_suggestions_franchise
+                                    com.shinku.reader.ui.browse.feed.SuggestionType.SIMILARITY -> MR.strings.discover_suggestions_similarity
+                                    com.shinku.reader.ui.browse.feed.SuggestionType.SOURCE -> MR.strings.discover_suggestions_source
+                                    com.shinku.reader.ui.browse.feed.SuggestionType.TAG -> MR.strings.discover_suggestions_tag
+                                },
+                            )
+                            DiscoverSectionHeader(
+                                title = title,
+                                subtitle = stringResource(MR.strings.discover_suggestions_local),
+                                onSeeAllClick = { onSeeAllTitles(title, section.titles, "personalized", "") },
+                            )
+                            DiscoverMangaRow(
+                                mangas = section.titles,
+                                onClickManga = onClickManga,
+                                onLongClickManga = onLongClickManga,
+                                isSelected = isSelected,
+                                getMangaState = getMangaState,
+                            )
+                        }
+                    }
+
                     if (onRequestAiRecommendations != null) {
                         item {
                             TextButton(

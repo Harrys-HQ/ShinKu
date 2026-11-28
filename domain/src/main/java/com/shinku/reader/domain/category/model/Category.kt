@@ -7,6 +7,9 @@ data class Category(
     val name: String,
     val order: Long,
     val flags: Long,
+    val updateCadence: CategoryUpdateCadence = CategoryUpdateCadence.GLOBAL,
+    val lastScheduledCheck: Long = 0,
+    val parentId: Long? = null,
 ) : Serializable {
 
     val isSystemCategory: Boolean = id == UNCATEGORIZED_ID

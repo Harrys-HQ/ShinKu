@@ -810,11 +810,10 @@ class ReaderActivity : BaseActivity() {
 
             is ReaderViewModel.Dialog.RemoteTranslationConsent -> {
                 val request = state.dialog as ReaderViewModel.Dialog.RemoteTranslationConsent
-                com.shinku.reader.presentation.reader.dialog.ReaderRemoteTranslationDialog(
+                com.shinku.reader.presentation.components.SelectRemoteAiContextDialog(
                     destination = request.destination,
                     prompt = request.prompt,
-                    onConfirm = { viewModel.answerRemoteTranslation(request, true) },
-                    onDismissRequest = { viewModel.answerRemoteTranslation(request, false) },
+                    onDecision = { viewModel.answerRemoteTranslation(request, it) },
                     title = stringResource(request.title),
                 )
             }

@@ -1,0 +1,16 @@
+CREATE TABLE ai_library_groups (
+    category_id INTEGER NOT NULL PRIMARY KEY REFERENCES categories(_id) ON DELETE CASCADE,
+    original_name TEXT NOT NULL
+);
+
+CREATE TABLE ai_library_group_members (
+    membership_id INTEGER NOT NULL PRIMARY KEY REFERENCES mangas_categories(_id) ON DELETE CASCADE
+);
+
+CREATE TRIGGER forget_ai_group AFTER DELETE ON categories BEGIN
+    DELETE FROM ai_library_groups WHERE category_id = old._id;
+END;
+
+CREATE TRIGGER forget_ai_membership AFTER DELETE ON mangas_categories BEGIN
+    DELETE FROM ai_library_group_members WHERE membership_id = old._id;
+END;

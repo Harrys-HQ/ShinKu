@@ -9,6 +9,7 @@ import com.shinku.reader.domain.category.interactor.GetCategories
 import com.shinku.reader.domain.category.interactor.RenameCategory
 import com.shinku.reader.domain.category.interactor.ReorderCategory
 import com.shinku.reader.domain.category.model.Category
+import com.shinku.reader.domain.category.repository.CategoryRepository
 import com.shinku.reader.i18n.MR
 import dev.icerock.moko.resources.StringResource
 import kotlinx.collections.immutable.ImmutableList
@@ -22,6 +23,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
@@ -31,6 +33,7 @@ class CategoryScreenModel(
     private val deleteCategory: DeleteCategory = Injekt.get(),
     private val reorderCategory: ReorderCategory = Injekt.get(),
     private val renameCategory: RenameCategory = Injekt.get(),
+    private val categoryRepository: CategoryRepository = Injekt.get(),
 ) : StateScreenModel<CategoryScreenState>(CategoryScreenState.Loading) {
 
     private val _events: Channel<CategoryEvent> = Channel()
@@ -89,6 +92,19 @@ class CategoryScreenModel(
         }
     }
 
+    fun setParent(category: Category, parentId: Long?) {
+        dismissDialog()
+        screenModelScope.launch {
+            try {
+                if (!categoryRepository.setParent(category.id, parentId)) _events.send(CategoryEvent.InternalError)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _events.send(CategoryEvent.InternalError)
+            }
+        }
+    }
+
     fun showDialog(dialog: CategoryDialog) {
         mutableState.update {
             when (it) {
@@ -112,6 +128,7 @@ sealed interface CategoryDialog {
     data object Create : CategoryDialog
     data class Rename(val category: Category) : CategoryDialog
     data class Delete(val category: Category) : CategoryDialog
+    data class SetParent(val category: Category) : CategoryDialog
 }
 
 sealed interface CategoryEvent {

@@ -4,6 +4,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.util.fastMap
 import cafe.adriel.voyager.core.model.rememberScreenModel
@@ -14,6 +20,8 @@ import com.shinku.reader.presentation.category.components.CategoryCreateDialog
 import com.shinku.reader.presentation.category.components.CategoryDeleteDialog
 import com.shinku.reader.presentation.category.components.CategoryRenameDialog
 import com.shinku.reader.presentation.util.Screen
+import com.shinku.reader.i18n.MR
+import com.shinku.reader.presentation.core.i18n.stringResource
 import com.shinku.reader.util.system.toast
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.flow.collectLatest
@@ -43,6 +51,7 @@ class CategoryScreen : Screen() {
             onClickDelete = { screenModel.showDialog(CategoryDialog.Delete(it)) },
             onChangeOrder = screenModel::changeOrder,
             navigateUp = navigator::pop,
+            onClickSetParent = { screenModel.showDialog(CategoryDialog.SetParent(it)) },
         )
 
         when (val dialog = successState.dialog) {
@@ -67,6 +76,37 @@ class CategoryScreen : Screen() {
                     onDismissRequest = screenModel::dismissDialog,
                     onDelete = { screenModel.deleteCategory(dialog.category.id) },
                     category = dialog.category.name,
+                )
+            }
+            is CategoryDialog.SetParent -> {
+                val selected = dialog.category
+                val parents = if (successState.categories.any { it.parentId == selected.id }) {
+                    emptyList()
+                } else {
+                    successState.categories.filter { it.id != selected.id && it.parentId == null }
+                }
+                AlertDialog(
+                    onDismissRequest = screenModel::dismissDialog,
+                    title = { Text(stringResource(MR.strings.category_parent_title)) },
+                    text = {
+                        LazyColumn {
+                            item {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(MR.strings.category_parent_none)) },
+                                    onClick = { screenModel.setParent(selected, null) },
+                                )
+                            }
+                            items(parents, key = { it.id }) { parent ->
+                                DropdownMenuItem(
+                                    text = { Text(parent.name) },
+                                    onClick = { screenModel.setParent(selected, parent.id) },
+                                )
+                            }
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(onClick = screenModel::dismissDialog) { Text(stringResource(MR.strings.action_cancel)) }
+                    },
                 )
             }
         }

@@ -80,7 +80,7 @@ class GeminiVibeSearch(
         description: String,
         apiKey: String,
         model: String,
-        authorize: suspend (String, String) -> Boolean,
+        authorize: AuthorizeAiContext,
     ): List<String> {
         val cacheKey = "$title::$description".lowercase()
         similarCache[cacheKey]?.let { return it }
@@ -89,11 +89,13 @@ class GeminiVibeSearch(
             if (!shinkuPreferences.isAiConfigured() && apiKey.isBlank()) return@withIOContext emptyList()
             try {
                 val prompt = """
-                    Based on the manga title "$title" and its description: "$description",
-                    suggest 5-10 other real manga titles that have a similar "vibe", tone, or themes.
+                    Based on the supplied manga details, suggest 5-10 other real manga titles with a similar tone or themes.
                     Return ONLY a JSON array of strings.
                 """.trimIndent()
-                val text = sendContext(prompt, apiKey, model, authorize)
+                val text = sendContext(
+                    RemoteAiPrompt(prompt, mapOf(RemoteAiContext.SERIES_DETAILS to "Series: $title\nDescription: $description")),
+                    apiKey, model, authorize,
+                )
                 val start = text.indexOf("[")
                 val end = text.lastIndexOf("]") + 1
                 if (start != -1 && end > start) {
@@ -118,10 +120,13 @@ class GeminiVibeSearch(
         text: String,
         apiKey: String,
         model: String,
-        authorize: suspend (String, String) -> Boolean,
+        authorize: AuthorizeAiContext,
     ): String {
         return sendContext(
-            "Explain any cultural references, puns, or interesting nuances in this manga text: \"$text\". Be concise.",
+            RemoteAiPrompt(
+                "Explain any cultural references, puns, or nuances in the supplied manga page text. Be concise.",
+                mapOf(RemoteAiContext.PAGE_TEXT to text),
+            ),
             apiKey,
             model,
             authorize,
@@ -145,23 +150,25 @@ class GeminiVibeSearch(
         apiKey: String,
         model: String,
         synopsis: String? = null,
-        authorize: suspend (String, String) -> Boolean,
+        authorize: AuthorizeAiContext,
     ): String {
         val cleanTitle = cleanMangaTitle(mangaTitle)
-        val prompt = buildString {
-            appendLine("You are a spoiler-safe manga/manhwa companion for the series \"$cleanTitle\" (currently reading \"$chapterName\").")
+        val seriesDetails = buildString {
+            appendLine("Series: $cleanTitle")
             if (!synopsis.isNullOrBlank()) {
                 appendLine("Series Premise / Synopsis: ${synopsis.trim().take(600)}")
             }
-            appendLine("Based on the dialogue/text from the current page below, provide a concise, bulleted \"Who's Here & Lore Codex\" covering:")
-            appendLine("1. Any character names, titles, or factions mentioned or implied in this scene and their role up to \"$chapterName\".")
-            appendLine("2. Any in-universe terminology, martial arts/magic systems, or plot callbacks referenced on this page.")
-            appendLine()
-            appendLine("CRITICAL RULE: Strictly NO SPOILERS beyond \"$chapterName\". Do NOT confuse with other series. Keep it concise and easy to scan.")
-            appendLine()
-            appendLine("Page Text:")
-            appendLine("\"$text\"")
         }
+        val prompt = RemoteAiPrompt(
+            "Explain the characters, factions, and terminology referenced in the supplied page. " +
+                "Use only the supplied context. Do not reveal events beyond the page or the specified chapter.",
+            mapOf(
+                RemoteAiContext.PAGE_TEXT to text,
+                RemoteAiContext.SERIES_DETAILS to seriesDetails,
+                RemoteAiContext.READING_HISTORY to chapterName.takeIf(String::isNotBlank)?.let { "Current chapter: $it" }.orEmpty(),
+            ),
+            required = setOf(RemoteAiContext.PAGE_TEXT),
+        )
         return sendContext(prompt, apiKey, model, authorize)
     }
 
@@ -217,13 +224,13 @@ class GeminiVibeSearch(
     }
 
     private suspend fun sendContext(
-        prompt: String,
+        prompt: RemoteAiPrompt,
         apiKey: String,
         model: String,
-        authorize: suspend (String, String) -> Boolean,
+        authorize: AuthorizeAiContext,
     ): String {
         val provider = readerTranslationProvider(apiKey, model) ?: error("No cloud AI provider is configured")
-        return sendReaderTranslation(provider.destination, sanitizeReaderTranslationText(prompt), authorize, provider.send)
+        return sendApprovedAiContext(provider.destination, prompt, authorize, provider.send)
     }
 
     internal suspend fun translateBlocks(
@@ -232,7 +239,7 @@ class GeminiVibeSearch(
         sourceLanguage: String = "Auto-Detect",
         glossary: TranslationGlossary = TranslationGlossary(),
         provider: ReaderTranslationProvider,
-        authorize: suspend (String, String) -> Boolean,
+        authorize: AuthorizeAiContext,
     ): List<TranslationBlockOutput> {
         if (blocks.isEmpty()) return emptyList()
         val blocksJson = json.encodeToString(blocks.map { it.copy(text = sanitizeReaderTranslationText(it.text)) })
@@ -242,20 +249,20 @@ class GeminiVibeSearch(
         } else {
             "from ${sanitizeReaderTranslationText(sourceLanguage)} to ${sanitizeReaderTranslationText(targetLanguage)}"
         }
-        val prompt = """
+        val instructions = """
             You are an expert manga/manhwa scanlation translator and typesetter. Translate the following OCR text blocks $translationContext.
             Guidelines:
             1. The input comes from optical character recognition (OCR) of speech bubbles; silently infer and heal minor OCR character mistakes or broken words using the surrounding dialogue context.
             2. Keep translations natural, punchy, and concise so they fit comfortably inside comic speech balloons without wordy filler.
             3. Preserve character voice, honorifics/terminology where appropriate for the series, and dramatic tone.
             4. Return ONLY a valid JSON array of objects with the exact same integer "id" and translated "text" (no markdown code fences or commentary).
-            ${glossary.cloudInstructions(blocks)}
-
-            Input:
-            $blocksJson
         """.trimIndent()
 
-        val resultText = sendReaderTranslation(provider.destination, prompt, authorize, provider.send)
+        val prompt = RemoteAiPrompt(
+            instructions,
+            mapOf(RemoteAiContext.TRANSLATION_INPUT to "${glossary.cloudInstructions(blocks)}\nInput:\n$blocksJson"),
+        )
+        val resultText = sendApprovedAiContext(provider.destination, prompt, authorize, provider.send)
 
         val cleanResult = resultText
             .replace("```json", "")
@@ -324,14 +331,13 @@ class GeminiVibeSearch(
         currentDescription: String,
         apiKey: String,
         model: String,
-        authorize: suspend (String, String) -> Boolean,
+        authorize: AuthorizeAiContext,
     ): EnrichedMetadata? {
         return withIOContext {
             if (!shinkuPreferences.isAiConfigured() && apiKey.isBlank()) return@withIOContext null
             try {
                 val prompt = """
-                    You are a manga librarian. Based on the title "$title" and description "$currentDescription",
-                    provide an enriched version of the metadata.
+                    You are a manga librarian. Enrich the metadata based on the supplied title and description.
 
                     Return ONLY a JSON object with:
                     1. "description": A high-quality, professional, and engaging summary in English.
@@ -342,7 +348,10 @@ class GeminiVibeSearch(
                     {"description": "...", "genres": ["...", "..."], "tags": ["...", "..."]}
                 """.trimIndent()
 
-                val text = sendContext(prompt, apiKey, model, authorize)
+                val text = sendContext(
+                    RemoteAiPrompt(prompt, mapOf(RemoteAiContext.SERIES_DETAILS to "Series: $title\nDescription: $currentDescription")),
+                    apiKey, model, authorize,
+                )
                 val start = text.indexOf("{")
                 val end = text.lastIndexOf("}") + 1
                 if (start != -1 && end > start) {
@@ -364,16 +373,16 @@ class GeminiVibeSearch(
         topGenres: List<String>,
         apiKey: String,
         model: String,
-        authorize: suspend (String, String) -> Boolean,
+        authorize: AuthorizeAiContext,
     ): List<String> {
-        val prompt = """
-            You are a manga discovery expert. Based on my recent reading history and favorite genres, suggest 10 real manga titles I might enjoy.
-
-            My recent titles: ${historyTitles.joinToString(", ")}
-            My favorite genres: ${topGenres.joinToString(", ")}
-
-            Return ONLY a JSON array of strings containing the suggested titles.
-        """.trimIndent()
+        val sections = buildMap {
+            if (historyTitles.isNotEmpty()) put(RemoteAiContext.READING_HISTORY, "Recent titles: ${historyTitles.joinToString(", ")}")
+            if (topGenres.isNotEmpty()) put(RemoteAiContext.GENRE_PREFERENCES, "Favorite genres: ${topGenres.joinToString(", ")}")
+        }
+        val prompt = RemoteAiPrompt(
+            "Suggest up to 10 real manga titles using the supplied preferences. Return only a JSON array of titles.",
+            sections,
+        )
 
         return withIOContext { parseTitles(sendContext(prompt, apiKey, model, authorize)) }
     }
@@ -387,14 +396,13 @@ class GeminiVibeSearch(
         author: String? = null,
         genres: List<String>? = null,
         originalTitle: String? = null,
-        authorize: suspend (String, String) -> Boolean,
+        authorize: AuthorizeAiContext,
     ): String {
         val cleanTitle = cleanMangaTitle(title)
         val cacheKey = "${cleanTitle.trim()}::${chapterNames.joinToString(",")}::${author.orEmpty()}::${synopsis?.hashCode() ?: 0}"
         recapCache[cacheKey]?.let { return it }
 
-        val prompt = buildString {
-            appendLine("You are an expert manga and comic story recapper.")
+        val seriesDetails = buildString {
             appendLine("Series Title: \"$cleanTitle\"")
             if (!originalTitle.isNullOrBlank() && originalTitle != cleanTitle && originalTitle != title) {
                 appendLine("Alternative / Original Title: \"$originalTitle\"")
@@ -408,21 +416,17 @@ class GeminiVibeSearch(
             if (!synopsis.isNullOrBlank()) {
                 appendLine("Official Synopsis / Premise: ${synopsis.trim().take(1000)}")
             }
-            appendLine()
-            appendLine("The reader is currently reading up to these chapters:")
-            appendLine(chapterNames.joinToString(", "))
-            appendLine()
-            appendLine("TASK:")
-            appendLine("Provide a concise, engaging, spoiler-safe story recap of the events in \"$cleanTitle\" up to the specified chapters.")
-            appendLine()
-            appendLine("CRITICAL RULES:")
-            appendLine("1. Recount the events OF THIS SPECIFIC SERIES ONLY, as identified by the title, author, and synopsis above.")
-            appendLine("2. Never substitute, confuse, or hallucinate a different series with a similar title or premise.")
-            appendLine("3. Keep the summary under 3 concise paragraphs in English.")
-            appendLine("4. Spoilers are allowed ONLY up to the specified chapters (do not spoil events after these chapters).")
-            appendLine("5. Focus on the main narrative progress, key characters, and major turning points.")
         }
-
+        val sections = mapOf(
+            RemoteAiContext.SERIES_DETAILS to seriesDetails,
+            RemoteAiContext.READING_HISTORY to "Read chapters: ${chapterNames.joinToString(", ")}",
+        )
+        val prompt = RemoteAiPrompt(
+            "Summarize the specified series up to the supplied read chapters in under three English paragraphs. " +
+                "Avoid later spoilers. If you cannot identify the series or the chapters, say so.",
+            sections,
+            required = sections.keys,
+        )
         val result = sendContext(prompt, apiKey, model, authorize)
         if (!result.startsWith("Error:")) {
             recapCache[cacheKey] = result

@@ -3,6 +3,7 @@ package com.shinku.reader.presentation.library.components
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -39,6 +40,30 @@ internal fun LibraryTabs(
     onTabItemClick: (Int) -> Unit,
 ) {
     val currentPageIndex = pagerState.currentPage.coerceAtMost(categories.lastIndex)
+    val visibleIds = remember(categories) { categories.mapTo(hashSetOf()) { it.id } }
+    val current = categories.getOrNull(currentPageIndex) ?: return
+    val rootId = current.parentId?.takeIf { it in visibleIds } ?: current.id
+    val roots = remember(categories) {
+        categories.withIndex().filter { it.value.parentId !in visibleIds }
+    }
+    val children = remember(categories, rootId) {
+        categories.withIndex().filter { it.value.parentId == rootId }
+    }
+    Column {
+        LibraryTabRow(roots, rootId, getItemCountForCategory, onTabItemClick)
+        if (children.isNotEmpty()) {
+            LibraryTabRow(children, current.id, getItemCountForCategory, onTabItemClick)
+        }
+    }
+}
+
+@Composable
+private fun LibraryTabRow(
+    categories: List<IndexedValue<Category>>,
+    selectedId: Long,
+    getItemCountForCategory: (Category) -> Int?,
+    onTabItemClick: (Int) -> Unit,
+) {
     val scrollState = rememberScrollState()
 
     Row(
@@ -50,8 +75,8 @@ internal fun LibraryTabs(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        categories.forEachIndexed { index, category ->
-            val isSelected = currentPageIndex == index
+        categories.forEach { (index, category) ->
+            val isSelected = selectedId == category.id
             val bringIntoViewRequester = remember(category.id) { BringIntoViewRequester() }
             LaunchedEffect(isSelected) {
                 if (isSelected) bringIntoViewRequester.bringIntoView()
