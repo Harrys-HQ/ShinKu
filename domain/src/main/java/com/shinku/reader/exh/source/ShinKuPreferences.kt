@@ -2,6 +2,8 @@ package com.shinku.reader.exh.source
 
 import com.shinku.reader.core.common.preference.Preference
 import com.shinku.reader.core.common.preference.PreferenceStore
+import com.shinku.reader.domain.manga.model.IgnoredDuplicatePair
+import com.shinku.reader.domain.manga.model.Manga
 
 class ShinKuPreferences(
     private val preferenceStore: PreferenceStore,
@@ -86,32 +88,39 @@ class ShinKuPreferences(
 
     fun mangaManualUnmerges() = preferenceStore.getStringSet("pref_manga_manual_unmerges", emptySet())
 
-    fun isManualUnmerge(id1: Long, id2: Long): Boolean {
-        val pair = "${minOf(id1, id2)},${maxOf(id1, id2)}"
-        return pair in mangaManualUnmerges().get()
+    fun isManualUnmerge(first: Manga, second: Manga): Boolean =
+        IgnoredDuplicatePair.contains(mangaManualUnmerges().get(), first, second)
+
+    fun addManualUnmerge(first: Manga, second: Manga) {
+        addManualUnmerges(listOf(first, second))
     }
 
-    fun addManualUnmerge(id1: Long, id2: Long) {
-        val pair = "${minOf(id1, id2)},${maxOf(id1, id2)}"
-        val set = mangaManualUnmerges().get().toMutableSet()
-        set.add(pair)
-        mangaManualUnmerges().set(set)
-    }
-
-    fun addManualUnmerges(mangaIds: Collection<Long>) {
-        val distinctIds = mangaIds.distinct()
-        if (distinctIds.size < 2) return
+    @Synchronized
+    fun addManualUnmerges(manga: Collection<Manga>) {
+        val identities = manga.map(IgnoredDuplicatePair::identity).distinct()
+        if (identities.size < 2) return
         val updated = mangaManualUnmerges().get().toMutableSet()
-        for (i in 0 until distinctIds.size) {
-            for (j in i + 1 until distinctIds.size) {
-                val a = distinctIds[i]
-                val b = distinctIds[j]
-                updated.add("${minOf(a, b)},${maxOf(a, b)}")
+        for (i in 0 until identities.size) {
+            for (j in i + 1 until identities.size) {
+                updated.add(IgnoredDuplicatePair.key(identities[i], identities[j]))
             }
         }
         mangaManualUnmerges().set(updated)
     }
 
+    @Synchronized
+    fun upgradeManualUnmerges(mangaById: Map<Long, Manga>) {
+        val stored = mangaManualUnmerges().get()
+        val updated = stored.mapTo(mutableSetOf()) { value ->
+            val ids = IgnoredDuplicatePair.legacyIds(value) ?: return@mapTo value
+            val first = mangaById[ids.first] ?: return@mapTo value
+            val second = mangaById[ids.second] ?: return@mapTo value
+            IgnoredDuplicatePair.key(IgnoredDuplicatePair.identity(first), IgnoredDuplicatePair.identity(second))
+        }
+        if (updated != stored) mangaManualUnmerges().set(updated)
+    }
+
+    @Synchronized
     fun clearManualUnmerges() {
         mangaManualUnmerges().set(emptySet())
     }

@@ -3,22 +3,29 @@ package com.shinku.reader.presentation.more.settings.screen.browse
 import androidx.compose.runtime.Immutable
 import cafe.adriel.voyager.core.model.StateScreenModel
 import cafe.adriel.voyager.core.model.screenModelScope
-import dev.icerock.moko.resources.StringResource
-import com.shinku.reader.extension.ExtensionManager
-import kotlinx.collections.immutable.ImmutableSet
-import kotlinx.collections.immutable.toImmutableSet
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.receiveAsFlow
-import kotlinx.coroutines.flow.update
+import com.shinku.reader.core.common.util.lang.launchIO
+import com.shinku.reader.data.diagnostics.DiagnosticsStore
+import com.shinku.reader.domain.diagnostics.DiagnosticCheckStatus
 import com.shinku.reader.domain.extensionrepo.interactor.CreateExtensionRepo
 import com.shinku.reader.domain.extensionrepo.interactor.DeleteExtensionRepo
 import com.shinku.reader.domain.extensionrepo.interactor.GetExtensionRepo
 import com.shinku.reader.domain.extensionrepo.interactor.ReplaceExtensionRepo
 import com.shinku.reader.domain.extensionrepo.interactor.UpdateExtensionRepo
 import com.shinku.reader.domain.extensionrepo.model.ExtensionRepo
-import com.shinku.reader.core.common.util.lang.launchIO
+import com.shinku.reader.domain.source.model.SourceHealthCategory
+import com.shinku.reader.extension.ExtensionManager
 import com.shinku.reader.i18n.MR
+import dev.icerock.moko.resources.StringResource
+import kotlinx.collections.immutable.ImmutableMap
+import kotlinx.collections.immutable.ImmutableSet
+import kotlinx.collections.immutable.persistentMapOf
+import kotlinx.collections.immutable.toImmutableMap
+import kotlinx.collections.immutable.toImmutableSet
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.update
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
@@ -29,6 +36,7 @@ class ExtensionReposScreenModel(
     private val replaceExtensionRepo: ReplaceExtensionRepo = Injekt.get(),
     private val updateExtensionRepo: UpdateExtensionRepo = Injekt.get(),
     private val extensionManager: ExtensionManager = Injekt.get(),
+    private val diagnosticsStore: DiagnosticsStore = Injekt.get(),
 ) : StateScreenModel<RepoScreenState>(RepoScreenState.Loading) {
 
     private val _events: Channel<RepoEvent> = Channel(Int.MAX_VALUE)
@@ -36,14 +44,20 @@ class ExtensionReposScreenModel(
 
     init {
         screenModelScope.launchIO {
-            getExtensionRepo.subscribeAll()
-                .collectLatest { repos ->
-                    mutableState.update {
-                        RepoScreenState.Success(
-                            repos = repos.toImmutableSet(),
-                        )
-                    }
+            combine(getExtensionRepo.subscribeAll(), diagnosticsStore.repoHealthChecks) { repos, checks ->
+                val failures = checks.filterValues { it.status == DiagnosticCheckStatus.FAILED }
+                    .mapValues { (_, check) -> check.category }
+                    .toImmutableMap()
+                repos.toImmutableSet() to failures
+            }.collectLatest { (repos, failures) ->
+                mutableState.update { current ->
+                    RepoScreenState.Success(
+                        repos = repos,
+                        dialog = (current as? RepoScreenState.Success)?.dialog,
+                        indexFailures = failures,
+                    )
                 }
+            }
         }
     }
 
@@ -86,6 +100,8 @@ class ExtensionReposScreenModel(
         if (status is RepoScreenState.Success) {
             screenModelScope.launchIO {
                 updateExtensionRepo.awaitAll()
+                extensionManager.reloadNewlyTrustedExtensions()
+                extensionManager.findAvailableExtensions()
             }
         }
     }
@@ -142,6 +158,7 @@ sealed class RepoScreenState {
         val repos: ImmutableSet<ExtensionRepo>,
         val oldRepos: ImmutableSet<String>? = null,
         val dialog: RepoDialog? = null,
+        val indexFailures: ImmutableMap<String, SourceHealthCategory> = persistentMapOf(),
     ) : RepoScreenState() {
 
         val isEmpty: Boolean

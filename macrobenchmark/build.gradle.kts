@@ -8,7 +8,7 @@ android {
     defaultConfig {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         testInstrumentationRunnerArguments["androidx.benchmark.enabledRules"] = "Macrobenchmark,BaselineProfile"
-        missingDimensionStrategy("default", "standard")
+        missingDimensionStrategy("default", "dev")
     }
 
     buildTypes {

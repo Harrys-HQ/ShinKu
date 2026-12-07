@@ -1,9 +1,9 @@
 package com.shinku.reader.data.source
 
-import kotlinx.coroutines.flow.Flow
 import com.shinku.reader.data.DatabaseHandler
 import com.shinku.reader.domain.source.model.SavedSearch
 import com.shinku.reader.domain.source.repository.SavedSearchRepository
+import kotlinx.coroutines.flow.Flow
 
 class SavedSearchRepositoryImpl(
     private val handler: DatabaseHandler,

@@ -9,6 +9,8 @@ import com.shinku.reader.domain.manga.interactor.DeleteMergeGroupMember
 import com.shinku.reader.domain.manga.interactor.GetLibraryManga
 import com.shinku.reader.domain.manga.interactor.GetMergeGroupMemberships
 import com.shinku.reader.domain.manga.interactor.GroupManga
+import com.shinku.reader.domain.manga.model.MergeGroupDisplay
+import com.shinku.reader.domain.manga.repository.MergeGroupRepository
 import com.shinku.reader.domain.source.service.SourceManager
 import com.shinku.reader.exh.source.ShinKuPreferences
 import kotlinx.collections.immutable.ImmutableList
@@ -24,7 +26,11 @@ import uy.kohesive.injekt.api.get
 data class ActiveMergeGroupUi(
     val groupId: Long,
     val members: ImmutableList<LibraryManga>,
-)
+    val display: MergeGroupDisplay? = null,
+) {
+    val title: String? get() = display?.title ?: members.firstOrNull()?.manga?.title
+    val cover: LibraryManga? get() = members.firstOrNull { it.id == display?.coverMangaId } ?: members.firstOrNull()
+}
 
 class LibraryManagementScreenModel(
     private val getLibraryManga: GetLibraryManga = Injekt.get(),
@@ -33,6 +39,7 @@ class LibraryManagementScreenModel(
     private val deleteMergeGroupMember: DeleteMergeGroupMember = Injekt.get(),
     private val sourceManager: SourceManager = Injekt.get(),
     private val shinkuPreferences: ShinKuPreferences = Injekt.get(),
+    private val mergeGroups: MergeGroupRepository = Injekt.get(),
 ) : StateScreenModel<LibraryManagementScreenModel.State>(State()) {
 
     init {
@@ -41,7 +48,8 @@ class LibraryManagementScreenModel(
                 getLibraryManga.subscribe(),
                 getMergeGroupMemberships.subscribe(),
                 shinkuPreferences.mangaManualUnmerges().changes(),
-            ) { libraryList, memberships, manualUnmerges ->
+                mergeGroups.subscribeDisplays(),
+            ) { libraryList, memberships, manualUnmerges, displays ->
                 val uniqueLibrary = libraryList.distinctBy { it.id }
                 val libraryById = uniqueLibrary.associateBy { it.id }
 
@@ -55,11 +63,10 @@ class LibraryManagementScreenModel(
                     .groupBy({ it.value }, { it.key })
                     .mapNotNull { (groupId, memberIds) ->
                         val members = memberIds.mapNotNull { libraryById[it] }
-                            .sortedByDescending { it.totalChapters }
                             .toImmutableList()
-                        if (members.size < 2) null else ActiveMergeGroupUi(groupId, members)
+                        if (members.size < 2) null else ActiveMergeGroupUi(groupId, members, displays[groupId])
                     }
-                    .sortedBy { it.members.firstOrNull()?.manga?.title?.lowercase().orEmpty() }
+                    .sortedBy { it.title?.lowercase().orEmpty() }
                     .toImmutableList()
 
                 val unavailableSourceEntries = uniqueLibrary
@@ -102,15 +109,25 @@ class LibraryManagementScreenModel(
     }
 
     fun ignoreDuplicateGroup(group: DuplicateMangaGroup) {
-        val ids = group.entries.map { it.id }
-        if (ids.size < 2) return
+        if (group.entries.size < 2) return
         screenModelScope.launchIO {
-            shinkuPreferences.addManualUnmerges(ids)
+            shinkuPreferences.addManualUnmerges(group.entries.map { it.manga })
         }
     }
 
     fun requestRemoveFromMergeGroup(manga: LibraryManga) {
         mutableState.update { it.copy(dialog = Dialog.ConfirmRemoveMember(manga)) }
+    }
+
+    fun editGroupDisplay(group: ActiveMergeGroupUi) {
+        mutableState.update { it.copy(dialog = Dialog.EditGroupDisplay(group)) }
+    }
+
+    fun saveGroupDisplay(groupId: Long, title: String, coverMangaId: Long?) {
+        dismissDialog()
+        screenModelScope.launchIO {
+            mergeGroups.setDisplay(groupId, MergeGroupDisplay(title, coverMangaId))
+        }
     }
 
     fun confirmRemoveFromMergeGroup(mangaId: Long) {
@@ -138,6 +155,7 @@ class LibraryManagementScreenModel(
     }
 
     sealed interface Dialog {
+        data class EditGroupDisplay(val group: ActiveMergeGroupUi) : Dialog
         data class ConfirmRemoveMember(val manga: LibraryManga) : Dialog
         data class ConfirmResetIgnored(val count: Int) : Dialog
     }

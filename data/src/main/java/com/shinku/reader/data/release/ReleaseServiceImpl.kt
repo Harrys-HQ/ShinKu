@@ -1,12 +1,12 @@
 package com.shinku.reader.data.release
 
+import com.shinku.reader.domain.release.model.Release
+import com.shinku.reader.domain.release.service.ReleaseService
 import eu.kanade.tachiyomi.network.GET
 import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.network.awaitSuccess
 import eu.kanade.tachiyomi.network.parseAs
 import kotlinx.serialization.json.Json
-import com.shinku.reader.domain.release.model.Release
-import com.shinku.reader.domain.release.service.ReleaseService
 
 class ReleaseServiceImpl(
     private val networkService: NetworkHelper,

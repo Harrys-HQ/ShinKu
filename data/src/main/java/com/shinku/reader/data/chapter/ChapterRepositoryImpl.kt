@@ -1,13 +1,13 @@
 package com.shinku.reader.data.chapter
 
-import kotlinx.coroutines.flow.Flow
-import logcat.LogPriority
 import com.shinku.reader.core.common.util.lang.toLong
 import com.shinku.reader.core.common.util.system.logcat
 import com.shinku.reader.data.DatabaseHandler
 import com.shinku.reader.domain.chapter.model.Chapter
 import com.shinku.reader.domain.chapter.model.ChapterUpdate
 import com.shinku.reader.domain.chapter.repository.ChapterRepository
+import kotlinx.coroutines.flow.Flow
+import logcat.LogPriority
 
 class ChapterRepositoryImpl(
     private val handler: DatabaseHandler,

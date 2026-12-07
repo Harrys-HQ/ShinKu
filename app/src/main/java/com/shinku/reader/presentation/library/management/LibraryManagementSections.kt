@@ -25,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.CallMerge
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material3.FilledTonalButton
@@ -156,6 +157,7 @@ fun ActiveMergeGroupsSection(
     getSourceName: (Long) -> String,
     onOpenManga: (LibraryManga) -> Unit,
     onRequestRemoveMember: (LibraryManga) -> Unit,
+    onEditGroupDisplay: (ActiveMergeGroupUi) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     if (groups.isEmpty()) {
@@ -166,13 +168,21 @@ fun ActiveMergeGroupsSection(
     ManagementSectionList(modifier = modifier) {
         items(groups, key = { it.groupId }) { group ->
             ManagementSectionCard {
-                Text(
-                    text = group.members.firstOrNull()?.manga?.title
-                        ?: stringResource(MR.strings.library_management_group_fallback, group.groupId),
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    group.cover?.let {
+                        MangaCover.Book(data = it.manga.asMangaCover(), modifier = Modifier.width(36.dp))
+                    }
+                    Text(
+                        text = group.title ?: stringResource(MR.strings.library_management_group_fallback, group.groupId),
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    IconButton(onClick = { onEditGroupDisplay(group) }) {
+                        Icon(Icons.Outlined.Edit, contentDescription = stringResource(MR.strings.library_management_edit_group))
+                    }
+                }
                 Spacer(modifier = Modifier.height(8.dp))
                 group.members.forEachIndexed { index, member ->
                     if (index > 0) HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp))

@@ -6,11 +6,6 @@ class DeleteMergeGroupMember(
     private val repository: MergeGroupRepository,
 ) {
     suspend fun await(mangaId: Long) {
-        val groupId = repository.getGroupId(mangaId) ?: return
         repository.removeMember(mangaId)
-        val remaining = repository.getMembers(groupId)
-        if (remaining.size <= 1) {
-            repository.deleteGroup(groupId)
-        }
     }
 }

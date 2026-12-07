@@ -39,6 +39,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.shinku.reader.domain.extensionrepo.model.ExtensionRepo
+import com.shinku.reader.domain.extensionrepo.model.hasPendingSigningKey
+import com.shinku.reader.domain.source.model.SourceHealthCategory
 import com.shinku.reader.i18n.MR
 import com.shinku.reader.presentation.core.components.material.padding
 import com.shinku.reader.presentation.core.i18n.stringResource
@@ -51,6 +53,7 @@ import kotlinx.collections.immutable.ImmutableSet
 @Composable
 fun ExtensionReposContent(
     repos: ImmutableSet<ExtensionRepo>,
+    indexFailures: Map<String, SourceHealthCategory>,
     lazyListState: LazyListState,
     paddingValues: PaddingValues,
     onOpenWebsite: (ExtensionRepo) -> Unit,
@@ -78,6 +81,7 @@ fun ExtensionReposContent(
                 ExtensionRepoListItem(
                     modifier = Modifier.animateItem(),
                     repo = it,
+                    indexFailure = indexFailures[it.baseUrl],
                     onOpenWebsite = { onOpenWebsite(it) },
                     onDelete = { onClickDelete(it.baseUrl) },
                 )
@@ -122,6 +126,7 @@ fun ExtensionReposContent(
 @Composable
 private fun ExtensionRepoListItem(
     repo: ExtensionRepo,
+    indexFailure: SourceHealthCategory?,
     onOpenWebsite: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
@@ -165,6 +170,19 @@ private fun ExtensionRepoListItem(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
+                    if (indexFailure != null || repo.hasPendingSigningKey) {
+                        Text(
+                            text = stringResource(
+                                when {
+                                    indexFailure == SourceHealthCategory.REPO_INDEX_INVALID -> MR.strings.extension_repo_index_invalid
+                                    indexFailure != null -> MR.strings.extension_repo_index_unavailable
+                                    else -> MR.strings.extension_repo_signing_key_pending
+                                },
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (indexFailure != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                     Text(
                         text = repo.baseUrl,
                         style = MaterialTheme.typography.bodySmall,

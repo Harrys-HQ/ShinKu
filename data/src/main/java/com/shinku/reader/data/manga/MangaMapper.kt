@@ -1,10 +1,10 @@
 package com.shinku.reader.data.manga
 
-import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import com.shinku.reader.domain.library.model.LibraryManga
 import com.shinku.reader.domain.manga.model.Manga
 import com.shinku.reader.domain.manga.model.MangaWithChapterCount
 import com.shinku.reader.view.LibraryView
+import eu.kanade.tachiyomi.source.model.UpdateStrategy
 
 object MangaMapper {
     fun mapManga(

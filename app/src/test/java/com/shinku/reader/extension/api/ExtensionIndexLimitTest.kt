@@ -1,5 +1,6 @@
 package com.shinku.reader.extension.api
 
+import kotlinx.coroutines.test.runTest
 import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.Response
@@ -8,6 +9,8 @@ import okio.Buffer
 import okio.GzipSink
 import okio.buffer
 import org.junit.jupiter.api.Assertions.assertArrayEquals
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
 
@@ -20,6 +23,31 @@ class ExtensionIndexLimitTest {
 
         assertArrayEquals(payload, response(payload).readProtobufIndexBytes())
         assertArrayEquals(payload, response(compressed.readByteArray()).readProtobufIndexBytes())
+    }
+
+    @Test
+    fun `a good JSON fallback recovers an unreadable protobuf index`() = runTest {
+        assertEquals(
+            listOf("extension"),
+            loadExtensionIndex(
+                protobuf = { throw ExtensionIndexFormatException("Unreadable index") },
+                json = { listOf("extension") },
+            ),
+        )
+    }
+
+    @Test
+    fun `index errors remain distinct when the fallback is unavailable`() = runTest {
+        val formatFailure = ExtensionIndexFormatException("Unreadable index")
+        val networkFailure = java.io.IOException("Connection unavailable")
+        val invalid = runCatching {
+            loadExtensionIndex<String>(protobuf = { throw formatFailure }, json = { throw networkFailure })
+        }
+        val unavailable = runCatching {
+            loadExtensionIndex<String>(protobuf = { throw networkFailure }, json = { throw networkFailure })
+        }
+        assertSame(formatFailure, invalid.exceptionOrNull())
+        assertSame(networkFailure, unavailable.exceptionOrNull())
     }
 
     @Test

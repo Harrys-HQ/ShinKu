@@ -1,8 +1,5 @@
 package com.shinku.reader.data.manga
 
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
-import logcat.LogPriority
 import com.shinku.reader.core.common.util.system.logcat
 import com.shinku.reader.data.AndroidDatabaseHandler
 import com.shinku.reader.data.Database
@@ -14,6 +11,9 @@ import com.shinku.reader.domain.manga.model.Manga
 import com.shinku.reader.domain.manga.model.MangaUpdate
 import com.shinku.reader.domain.manga.model.MangaWithChapterCount
 import com.shinku.reader.domain.manga.repository.MangaRepository
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import logcat.LogPriority
 import java.time.LocalDate
 import java.time.ZoneId
 

@@ -1,9 +1,9 @@
 package com.shinku.reader.data.source
 
-import kotlinx.coroutines.flow.Flow
 import com.shinku.reader.data.DatabaseHandler
 import com.shinku.reader.domain.source.model.StubSource
 import com.shinku.reader.domain.source.repository.StubSourceRepository
+import kotlinx.coroutines.flow.Flow
 
 class StubSourceRepositoryImpl(
     private val handler: DatabaseHandler,

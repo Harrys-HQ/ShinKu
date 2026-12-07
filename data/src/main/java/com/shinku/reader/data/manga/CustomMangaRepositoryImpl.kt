@@ -1,10 +1,10 @@
 package com.shinku.reader.data.manga
 
 import android.content.Context
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 import com.shinku.reader.domain.manga.model.CustomMangaInfo
 import com.shinku.reader.domain.manga.repository.CustomMangaRepository
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 import java.io.File
 
 class CustomMangaRepositoryImpl(context: Context) : CustomMangaRepository {

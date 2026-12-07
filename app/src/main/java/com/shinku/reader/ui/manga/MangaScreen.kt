@@ -32,11 +32,30 @@ import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.Navigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.shinku.reader.core.common.util.lang.launchUI
+import com.shinku.reader.core.common.util.lang.withIOContext
+import com.shinku.reader.core.common.util.lang.withNonCancellableContext
+import com.shinku.reader.core.common.util.system.logcat
+import com.shinku.reader.domain.chapter.model.Chapter
+import com.shinku.reader.domain.manga.model.Manga
 import com.shinku.reader.domain.manga.model.hasCustomCover
 import com.shinku.reader.domain.manga.model.toSManga
+import com.shinku.reader.domain.source.service.SourceManager
+import com.shinku.reader.exh.pagepreview.PagePreviewScreen
+import com.shinku.reader.exh.recs.RecommendsScreen
+import com.shinku.reader.exh.source.MERGED_SOURCE_ID
+import com.shinku.reader.exh.source.getMainSource
+import com.shinku.reader.exh.ui.ifSourcesLoaded
+import com.shinku.reader.exh.ui.metadata.MetadataViewScreen
+import com.shinku.reader.feature.migration.config.MigrationConfigScreen
+import com.shinku.reader.feature.migration.dialog.MigrateMangaDialog
+import com.shinku.reader.i18n.MR
+import com.shinku.reader.i18n.sy.SYMR
 import com.shinku.reader.presentation.browse.components.RemoveMangaDialog
 import com.shinku.reader.presentation.category.components.ChangeCategoryDialog
 import com.shinku.reader.presentation.components.NavigatorAdaptiveSheet
+import com.shinku.reader.presentation.core.i18n.stringResource
+import com.shinku.reader.presentation.core.screens.LoadingScreen
 import com.shinku.reader.presentation.manga.ChapterSettingsDialog
 import com.shinku.reader.presentation.manga.DuplicateMangaDialog
 import com.shinku.reader.presentation.manga.EditCoverAction
@@ -48,9 +67,6 @@ import com.shinku.reader.presentation.manga.components.SetIntervalDialog
 import com.shinku.reader.presentation.util.AssistContentScreen
 import com.shinku.reader.presentation.util.Screen
 import com.shinku.reader.presentation.util.isTabletUi
-import eu.kanade.tachiyomi.source.Source
-import eu.kanade.tachiyomi.source.isLocalOrStub
-import eu.kanade.tachiyomi.source.online.HttpSource
 import com.shinku.reader.ui.browse.source.SourcesScreen
 import com.shinku.reader.ui.browse.source.browse.BrowseSourceScreen
 import com.shinku.reader.ui.browse.source.feed.SourceFeedScreen
@@ -66,12 +82,9 @@ import com.shinku.reader.ui.webview.WebViewScreen
 import com.shinku.reader.util.system.copyToClipboard
 import com.shinku.reader.util.system.toShareIntent
 import com.shinku.reader.util.system.toast
-import com.shinku.reader.exh.pagepreview.PagePreviewScreen
-import com.shinku.reader.exh.recs.RecommendsScreen
-import com.shinku.reader.exh.source.MERGED_SOURCE_ID
-import com.shinku.reader.exh.source.getMainSource
-import com.shinku.reader.exh.ui.ifSourcesLoaded
-import com.shinku.reader.exh.ui.metadata.MetadataViewScreen
+import eu.kanade.tachiyomi.source.Source
+import eu.kanade.tachiyomi.source.isLocalOrStub
+import eu.kanade.tachiyomi.source.online.HttpSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.flow.launchIn
@@ -79,22 +92,9 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.launch
 import logcat.LogPriority
-import com.shinku.reader.feature.migration.config.MigrationConfigScreen
-import com.shinku.reader.feature.migration.dialog.MigrateMangaDialog
-import com.shinku.reader.presentation.core.i18n.stringResource
-import com.shinku.reader.core.common.i18n.stringResource as contextStringResource
-import com.shinku.reader.core.common.util.lang.launchUI
-import com.shinku.reader.core.common.util.lang.withIOContext
-import com.shinku.reader.core.common.util.lang.withNonCancellableContext
-import com.shinku.reader.core.common.util.system.logcat
-import com.shinku.reader.domain.chapter.model.Chapter
-import com.shinku.reader.domain.manga.model.Manga
-import com.shinku.reader.domain.source.service.SourceManager
-import com.shinku.reader.i18n.MR
-import com.shinku.reader.i18n.sy.SYMR
-import com.shinku.reader.presentation.core.screens.LoadingScreen
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
+import com.shinku.reader.core.common.i18n.stringResource as contextStringResource
 
 class MangaScreen(
     private val mangaId: Long,
@@ -123,8 +123,6 @@ class MangaScreen(
         }
 
         val state by screenModel.state.collectAsStateWithLifecycle()
-        com.shinku.reader.presentation.components.RemoteAiConsentDialog(screenModel.remoteAiConsent)
-
         if (state is MangaScreenModel.State.Loading) {
             LoadingScreen()
             return
@@ -396,8 +394,13 @@ class MangaScreen(
             }
             MangaScreenModel.Dialog.FixingMetadata -> {
                 AlertDialog(
-                    onDismissRequest = {},
+                    onDismissRequest = screenModel::cancelMetadataFix,
                     confirmButton = {},
+                    dismissButton = {
+                        TextButton(onClick = screenModel::cancelMetadataFix) {
+                            Text(stringResource(MR.strings.action_cancel))
+                        }
+                    },
                     title = { Text(stringResource(SYMR.strings.action_ai_fix)) },
                     text = {
                         Row(
@@ -473,6 +476,8 @@ class MangaScreen(
             }
             // SY <--
         }
+
+        com.shinku.reader.presentation.components.RemoteAiConsentDialog(screenModel.remoteAiConsent)
 
         if (showScanlatorsDialog) {
             ScanlatorFilterDialog(

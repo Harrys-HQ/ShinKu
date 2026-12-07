@@ -12,17 +12,17 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import com.shinku.reader.presentation.category.components.CategoryFloatingActionButton
-import com.shinku.reader.presentation.components.AppBar
-import com.shinku.reader.presentation.more.settings.screen.browse.RepoScreenState
 import com.shinku.reader.domain.extensionrepo.model.ExtensionRepo
 import com.shinku.reader.i18n.MR
+import com.shinku.reader.presentation.category.components.CategoryFloatingActionButton
+import com.shinku.reader.presentation.components.AppBar
 import com.shinku.reader.presentation.core.components.material.Scaffold
 import com.shinku.reader.presentation.core.components.material.padding
 import com.shinku.reader.presentation.core.components.material.topSmallPaddingValues
 import com.shinku.reader.presentation.core.i18n.stringResource
 import com.shinku.reader.presentation.core.screens.EmptyScreen
 import com.shinku.reader.presentation.core.util.plus
+import com.shinku.reader.presentation.more.settings.screen.browse.RepoScreenState
 
 @Composable
 fun ExtensionReposScreen(
@@ -67,6 +67,7 @@ fun ExtensionReposScreen(
 
         ExtensionReposContent(
             repos = state.repos,
+            indexFailures = state.indexFailures,
             lazyListState = lazyListState,
             paddingValues = paddingValues + topSmallPaddingValues +
                 PaddingValues(horizontal = MaterialTheme.padding.medium),

@@ -1,5 +1,11 @@
 name: CI
-on: [pull_request]
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -13,6 +19,8 @@ jobs:
     steps:
       - name: Clone repo
         uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
 
       - name: Set up JDK
         uses: actions/setup-java@v5
@@ -23,11 +31,15 @@ jobs:
       - name: Set up gradle
         uses: gradle/actions/setup-gradle@v5
 
-      - name: Build app
-        run: ./gradlew spotlessCheck assembleDevDebug
+      - name: Build app and run unit tests
+        run: ./gradlew :app:assembleDevDebug :app:testDevDebugUnitTest :domain:testDebugUnitTest :core:common:testDebugUnitTest
 
       - name: Upload APK
         uses: actions/upload-artifact@v6
         with:
           name: ShinKu-${{ github.sha }}.apk
           path: app/build/outputs/apk/dev/debug/ShinKu-dev-universal-debug.apk
+
+      - name: Check code format
+        # Keep all code changed since 2.8.6 clean while older violations are cleared.
+        run: ./gradlew spotlessCheck -PspotlessRatchetFrom=67434a03337378aff6ffa87286bcdd4589672d1b

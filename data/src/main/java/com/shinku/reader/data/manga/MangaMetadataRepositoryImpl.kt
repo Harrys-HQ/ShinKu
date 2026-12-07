@@ -1,5 +1,8 @@
 package com.shinku.reader.data.manga
 
+import com.shinku.reader.data.DatabaseHandler
+import com.shinku.reader.domain.manga.model.Manga
+import com.shinku.reader.domain.manga.repository.MangaMetadataRepository
 import com.shinku.reader.exh.metadata.metadata.base.FlatMetadata
 import com.shinku.reader.exh.metadata.sql.models.SearchMetadata
 import com.shinku.reader.exh.metadata.sql.models.SearchTag
@@ -7,9 +10,6 @@ import com.shinku.reader.exh.metadata.sql.models.SearchTitle
 import com.shinku.reader.exh.source.EH_SOURCE_ID
 import com.shinku.reader.exh.source.EXH_SOURCE_ID
 import kotlinx.coroutines.flow.Flow
-import com.shinku.reader.data.DatabaseHandler
-import com.shinku.reader.domain.manga.model.Manga
-import com.shinku.reader.domain.manga.repository.MangaMetadataRepository
 
 class MangaMetadataRepositoryImpl(
     private val handler: DatabaseHandler,

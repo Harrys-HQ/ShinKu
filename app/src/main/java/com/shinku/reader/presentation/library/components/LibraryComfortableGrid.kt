@@ -6,7 +6,6 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.shinku.reader.domain.library.model.LibraryManga
-import com.shinku.reader.domain.manga.model.MangaCover
 import com.shinku.reader.ui.library.LibraryItem
 
 @Composable
@@ -35,16 +34,10 @@ internal fun LibraryComfortableGrid(
             val manga = libraryItem.libraryManga.manga
             MangaComfortableGridItem(
                 isSelected = manga.id in selection,
-                title = manga.title,
+                title = libraryItem.displayTitle,
                 titleMaxLines = 3,
                 captionSurface = true,
-                coverData = MangaCover(
-                    mangaId = manga.id,
-                    sourceId = manga.source,
-                    isMangaFavorite = manga.favorite,
-                    ogUrl = manga.thumbnailUrl,
-                    lastModified = manga.coverLastModified,
-                ),
+                coverData = libraryItem.displayCover,
                 coverBadgeStart = {
                     DownloadsBadge(count = libraryItem.downloadCount)
                     UnreadBadge(count = libraryItem.unreadCount)

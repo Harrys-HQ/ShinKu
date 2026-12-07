@@ -1,8 +1,10 @@
 package com.shinku.reader.ui.library
 
-import eu.kanade.tachiyomi.source.getNameForMangaInfo
 import com.shinku.reader.domain.library.model.LibraryManga
+import com.shinku.reader.domain.manga.model.MangaCover
+import com.shinku.reader.domain.manga.model.asMangaCover
 import com.shinku.reader.domain.source.service.SourceManager
+import eu.kanade.tachiyomi.source.getNameForMangaInfo
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
@@ -14,8 +16,12 @@ data class LibraryItem(
     val sourceLanguage: String = "",
     val sourceName: String = "",
     private val sourceManager: SourceManager = Injekt.get(),
+    val displayTitleOverride: String? = null,
+    val coverOverride: MangaCover? = null,
 ) {
     val id: Long = libraryManga.id
+    val displayTitle: String get() = displayTitleOverride ?: libraryManga.manga.title
+    val displayCover: MangaCover get() = coverOverride ?: libraryManga.manga.asMangaCover()
 
     /**
      * Checks if a query matches the manga
@@ -28,7 +34,7 @@ data class LibraryItem(
         if (constraint.startsWith("id:", true)) {
             return id == constraint.substringAfter("id:").toLongOrNull()
         }
-        return libraryManga.manga.title.contains(constraint, true) ||
+        return displayTitle.contains(constraint, true) || libraryManga.manga.title.contains(constraint, true) ||
             (libraryManga.manga.author?.contains(constraint, true) ?: false) ||
             (libraryManga.manga.artist?.contains(constraint, true) ?: false) ||
             (libraryManga.manga.description?.contains(constraint, true) ?: false) ||

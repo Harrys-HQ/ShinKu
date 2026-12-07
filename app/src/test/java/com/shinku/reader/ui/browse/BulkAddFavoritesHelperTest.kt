@@ -177,7 +177,7 @@ class BulkAddFavoritesHelperTest {
         val existing = testManga(99L, 2L, "Solo Leveling", favorite = true)
         val existingWithCount = mockk<MangaWithChapterCount>(relaxed = true)
         every { existingWithCount.manga } returns existing
-        every { shinkuPreferences.isManualUnmerge(11L, 99L) } returns true
+        every { shinkuPreferences.isManualUnmerge(candidate, existing) } returns true
 
         coEvery { getManga.await(11L) } returns candidate
         coEvery { getDuplicateLibraryManga.invoke(candidate) } returns listOf(existingWithCount)

@@ -5,9 +5,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import com.shinku.reader.ui.library.LibraryItem
 import com.shinku.reader.domain.library.model.LibraryManga
-import com.shinku.reader.domain.manga.model.MangaCover
+import com.shinku.reader.ui.library.LibraryItem
 
 @Composable
 internal fun LibraryCompactGrid(
@@ -36,14 +35,8 @@ internal fun LibraryCompactGrid(
             val manga = libraryItem.libraryManga.manga
             MangaCompactGridItem(
                 isSelected = manga.id in selection,
-                title = manga.title.takeIf { showTitle },
-                coverData = MangaCover(
-                    mangaId = manga.id,
-                    sourceId = manga.source,
-                    isMangaFavorite = manga.favorite,
-                    ogUrl = manga.thumbnailUrl,
-                    lastModified = manga.coverLastModified,
-                ),
+                title = libraryItem.displayTitle.takeIf { showTitle },
+                coverData = libraryItem.displayCover,
                 coverBadgeStart = {
                     DownloadsBadge(count = libraryItem.downloadCount)
                     UnreadBadge(count = libraryItem.unreadCount)

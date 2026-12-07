@@ -19,6 +19,8 @@ val xmlFormatExclude = buildList(2) {
     .toTypedArray()
 
 spotless {
+    providers.gradleProperty("spotlessRatchetFrom").orNull?.let { ratchetFrom(it) }
+
     kotlin {
         target("**/*.kt", "**/*.kts")
         targetExclude("**/build/**/*.kt")

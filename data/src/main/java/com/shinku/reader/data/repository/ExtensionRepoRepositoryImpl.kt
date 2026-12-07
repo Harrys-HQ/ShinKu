@@ -1,12 +1,14 @@
 package com.shinku.reader.data.repository
 
 import android.database.sqlite.SQLiteException
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
+import com.shinku.reader.data.DatabaseHandler
 import com.shinku.reader.domain.extensionrepo.exception.SaveExtensionRepoException
 import com.shinku.reader.domain.extensionrepo.model.ExtensionRepo
+import com.shinku.reader.domain.extensionrepo.model.hasPendingSigningKey
+import com.shinku.reader.domain.extensionrepo.model.normalizeSigningKeyFingerprint
 import com.shinku.reader.domain.extensionrepo.repository.ExtensionRepoRepository
-import com.shinku.reader.data.DatabaseHandler
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 
 class ExtensionRepoRepositoryImpl(
     private val handler: DatabaseHandler,
@@ -70,6 +72,21 @@ class ExtensionRepoRepositoryImpl(
                 newRepo.website,
                 newRepo.signingKeyFingerprint,
             )
+        }
+    }
+
+    override suspend fun pinPendingSigningKey(pending: ExtensionRepo, refreshed: ExtensionRepo): Boolean {
+        if (!pending.hasPendingSigningKey || pending.baseUrl != refreshed.baseUrl) return false
+        val fingerprint = normalizeSigningKeyFingerprint(refreshed.signingKeyFingerprint) ?: return false
+        return handler.await(inTransaction = true) {
+            val queries = extension_reposQueries
+            val existing = queries.findOne(pending.baseUrl).executeAsOneOrNull() ?: return@await false
+            if (existing.signing_key_fingerprint != pending.signingKeyFingerprint) return@await false
+            if (queries.findAll().executeAsList().any { normalizeSigningKeyFingerprint(it.signing_key_fingerprint) == fingerprint }) {
+                return@await false
+            }
+            queries.upsert(pending.baseUrl, refreshed.name, refreshed.shortName, refreshed.website, fingerprint)
+            true
         }
     }
 

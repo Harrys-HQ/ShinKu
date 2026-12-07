@@ -11,86 +11,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.flowWithLifecycle
 import cafe.adriel.voyager.core.model.StateScreenModel
 import cafe.adriel.voyager.core.model.screenModelScope
-import com.shinku.reader.core.preference.asState
-import com.shinku.reader.core.util.addOrRemove
-import com.shinku.reader.core.util.insertSeparators
-import com.shinku.reader.domain.chapter.interactor.GetAvailableScanlators
-import com.shinku.reader.domain.chapter.interactor.SetReadStatus
-import com.shinku.reader.domain.chapter.interactor.SyncChaptersWithSource
-import com.shinku.reader.domain.manga.interactor.GetExcludedScanlators
-import com.shinku.reader.domain.manga.interactor.GetPagePreviews
-import com.shinku.reader.domain.manga.interactor.SetExcludedScanlators
-import com.shinku.reader.domain.manga.interactor.UpdateManga
-import com.shinku.reader.domain.manga.model.PagePreview
-import com.shinku.reader.domain.manga.model.chaptersFiltered
-import com.shinku.reader.domain.manga.model.copyFrom
-import com.shinku.reader.domain.manga.model.downloadedFilter
-import com.shinku.reader.domain.manga.model.toSManga
-import com.shinku.reader.domain.source.service.SourcePreferences
-import com.shinku.reader.domain.track.interactor.AddTracks
-import com.shinku.reader.domain.track.interactor.RefreshTracks
-import com.shinku.reader.domain.track.interactor.TrackChapter
-import com.shinku.reader.domain.track.model.AutoTrackState
-import com.shinku.reader.domain.track.model.toDomainTrack
-import com.shinku.reader.domain.track.service.TrackPreferences
-import com.shinku.reader.domain.ui.UiPreferences
-import com.shinku.reader.presentation.manga.DownloadAction
-import com.shinku.reader.presentation.manga.components.ChapterDownloadAction
-import com.shinku.reader.presentation.util.formattedMessage
-import com.shinku.reader.data.download.DownloadCache
-import com.shinku.reader.data.download.DownloadManager
-import com.shinku.reader.data.download.model.Download
-import com.shinku.reader.data.track.EnhancedTracker
-import com.shinku.reader.data.track.TrackerManager
-import eu.kanade.tachiyomi.network.HttpException
-import eu.kanade.tachiyomi.source.PagePreviewSource
-import eu.kanade.tachiyomi.source.Source
-import eu.kanade.tachiyomi.source.getNameForMangaInfo
-import eu.kanade.tachiyomi.source.online.MetadataSource
-import eu.kanade.tachiyomi.source.online.all.MergedSource
-import com.shinku.reader.ui.reader.setting.ReaderPreferences
-import com.shinku.reader.util.chapter.getNextUnread
-import com.shinku.reader.util.removeCovers
-import com.shinku.reader.util.system.toast
-import com.shinku.reader.exh.debug.DebugToggles
-import com.shinku.reader.exh.eh.EHentaiUpdateHelper
-import com.shinku.reader.exh.log.xLogD
-import com.shinku.reader.exh.md.utils.FollowStatus
-import com.shinku.reader.exh.metadata.metadata.RaisedSearchMetadata
-import com.shinku.reader.exh.metadata.metadata.base.FlatMetadata
-import com.shinku.reader.exh.source.MERGED_SOURCE_ID
-import com.shinku.reader.exh.source.getMainSource
-import com.shinku.reader.exh.source.isEhBasedManga
-import com.shinku.reader.exh.source.mangaDexSourceIds
-import com.shinku.reader.exh.util.nullIfEmpty
-import com.shinku.reader.exh.util.trimOrNull
-import kotlinx.collections.immutable.ImmutableList
-import kotlinx.collections.immutable.ImmutableSet
-import kotlinx.collections.immutable.toImmutableList
-import kotlinx.collections.immutable.toImmutableSet
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.distinctUntilChangedBy
-import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.flatMapConcat
-import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.flow.launchIn
-import kotlinx.coroutines.flow.take
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.isActive
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import logcat.LogPriority
-import com.shinku.reader.domain.chapter.interactor.FilterChaptersForDownload
 import com.shinku.reader.core.common.i18n.stringResource
 import com.shinku.reader.core.common.preference.CheckboxState
 import com.shinku.reader.core.common.preference.TriState
@@ -101,11 +21,23 @@ import com.shinku.reader.core.common.util.lang.withIOContext
 import com.shinku.reader.core.common.util.lang.withNonCancellableContext
 import com.shinku.reader.core.common.util.lang.withUIContext
 import com.shinku.reader.core.common.util.system.logcat
+import com.shinku.reader.core.preference.asState
+import com.shinku.reader.core.util.addOrRemove
+import com.shinku.reader.core.util.insertSeparators
+import com.shinku.reader.data.download.DownloadCache
+import com.shinku.reader.data.download.DownloadManager
+import com.shinku.reader.data.download.model.Download
+import com.shinku.reader.data.track.EnhancedTracker
+import com.shinku.reader.data.track.TrackerManager
 import com.shinku.reader.domain.category.interactor.GetCategories
 import com.shinku.reader.domain.category.interactor.SetMangaCategories
 import com.shinku.reader.domain.category.model.Category
+import com.shinku.reader.domain.chapter.interactor.FilterChaptersForDownload
+import com.shinku.reader.domain.chapter.interactor.GetAvailableScanlators
 import com.shinku.reader.domain.chapter.interactor.GetMergedChaptersByMangaId
 import com.shinku.reader.domain.chapter.interactor.SetMangaDefaultChapterFlags
+import com.shinku.reader.domain.chapter.interactor.SetReadStatus
+import com.shinku.reader.domain.chapter.interactor.SyncChaptersWithSource
 import com.shinku.reader.domain.chapter.interactor.UpdateChapter
 import com.shinku.reader.domain.chapter.model.Chapter
 import com.shinku.reader.domain.chapter.model.ChapterUpdate
@@ -117,17 +49,20 @@ import com.shinku.reader.domain.manga.interactor.DeleteByMergeId
 import com.shinku.reader.domain.manga.interactor.DeleteMangaById
 import com.shinku.reader.domain.manga.interactor.DeleteMergeById
 import com.shinku.reader.domain.manga.interactor.GetDuplicateLibraryManga
-import com.shinku.reader.domain.manga.interactor.GroupManga
-import com.shinku.reader.exh.source.ShinKuPreferences
+import com.shinku.reader.domain.manga.interactor.GetExcludedScanlators
 import com.shinku.reader.domain.manga.interactor.GetFlatMetadataById
 import com.shinku.reader.domain.manga.interactor.GetManga
 import com.shinku.reader.domain.manga.interactor.GetMangaWithChapters
 import com.shinku.reader.domain.manga.interactor.GetMergedMangaById
 import com.shinku.reader.domain.manga.interactor.GetMergedReferencesById
+import com.shinku.reader.domain.manga.interactor.GetPagePreviews
+import com.shinku.reader.domain.manga.interactor.GroupManga
 import com.shinku.reader.domain.manga.interactor.InsertMergedReference
 import com.shinku.reader.domain.manga.interactor.NetworkToLocalManga
 import com.shinku.reader.domain.manga.interactor.SetCustomMangaInfo
+import com.shinku.reader.domain.manga.interactor.SetExcludedScanlators
 import com.shinku.reader.domain.manga.interactor.SetMangaChapterFlags
+import com.shinku.reader.domain.manga.interactor.UpdateManga
 import com.shinku.reader.domain.manga.interactor.UpdateMergedSettings
 import com.shinku.reader.domain.manga.model.CustomMangaInfo
 import com.shinku.reader.domain.manga.model.Manga
@@ -135,16 +70,82 @@ import com.shinku.reader.domain.manga.model.MangaUpdate
 import com.shinku.reader.domain.manga.model.MangaWithChapterCount
 import com.shinku.reader.domain.manga.model.MergeMangaSettingsUpdate
 import com.shinku.reader.domain.manga.model.MergedMangaReference
+import com.shinku.reader.domain.manga.model.PagePreview
 import com.shinku.reader.domain.manga.model.applyFilter
+import com.shinku.reader.domain.manga.model.chaptersFiltered
+import com.shinku.reader.domain.manga.model.copyFrom
+import com.shinku.reader.domain.manga.model.downloadedFilter
+import com.shinku.reader.domain.manga.model.toSManga
 import com.shinku.reader.domain.manga.repository.MangaRepository
 import com.shinku.reader.domain.source.service.SourceManager
+import com.shinku.reader.domain.source.service.SourcePreferences
+import com.shinku.reader.domain.track.interactor.AddTracks
 import com.shinku.reader.domain.track.interactor.GetTracks
 import com.shinku.reader.domain.track.interactor.InsertTrack
+import com.shinku.reader.domain.track.interactor.RefreshTracks
+import com.shinku.reader.domain.track.interactor.TrackChapter
+import com.shinku.reader.domain.track.model.AutoTrackState
 import com.shinku.reader.domain.track.model.Track
+import com.shinku.reader.domain.track.model.toDomainTrack
+import com.shinku.reader.domain.track.service.TrackPreferences
+import com.shinku.reader.domain.ui.UiPreferences
+import com.shinku.reader.exh.debug.DebugToggles
+import com.shinku.reader.exh.eh.EHentaiUpdateHelper
+import com.shinku.reader.exh.log.xLogD
+import com.shinku.reader.exh.md.utils.FollowStatus
+import com.shinku.reader.exh.metadata.metadata.RaisedSearchMetadata
+import com.shinku.reader.exh.metadata.metadata.base.FlatMetadata
+import com.shinku.reader.exh.source.MERGED_SOURCE_ID
+import com.shinku.reader.exh.source.ShinKuPreferences
+import com.shinku.reader.exh.source.getMainSource
+import com.shinku.reader.exh.source.isEhBasedManga
+import com.shinku.reader.exh.source.mangaDexSourceIds
+import com.shinku.reader.exh.util.nullIfEmpty
+import com.shinku.reader.exh.util.trimOrNull
 import com.shinku.reader.i18n.MR
 import com.shinku.reader.i18n.sy.SYMR
+import com.shinku.reader.presentation.manga.DownloadAction
+import com.shinku.reader.presentation.manga.components.ChapterDownloadAction
+import com.shinku.reader.presentation.util.formattedMessage
+import com.shinku.reader.ui.reader.setting.ReaderPreferences
+import com.shinku.reader.util.chapter.getNextUnread
+import com.shinku.reader.util.removeCovers
+import com.shinku.reader.util.system.toast
+import eu.kanade.tachiyomi.network.HttpException
+import eu.kanade.tachiyomi.source.PagePreviewSource
+import eu.kanade.tachiyomi.source.Source
+import eu.kanade.tachiyomi.source.getNameForMangaInfo
 import eu.kanade.tachiyomi.source.local.LocalSource
 import eu.kanade.tachiyomi.source.local.isLocal
+import eu.kanade.tachiyomi.source.online.MetadataSource
+import eu.kanade.tachiyomi.source.online.all.MergedSource
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.ImmutableSet
+import kotlinx.collections.immutable.toImmutableList
+import kotlinx.collections.immutable.toImmutableSet
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.flatMapConcat
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import logcat.LogPriority
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import uy.kohesive.injekt.injectLazy
@@ -872,7 +873,7 @@ class MangaScreenModel(
                 if (checkDuplicate) {
                     val rawDuplicates = getDuplicateLibraryManga(manga)
                     val duplicates = if (shinkuPreferences.enableLibraryMergeGroups().get()) {
-                        rawDuplicates.filterNot { shinkuPreferences.isManualUnmerge(manga.id, it.manga.id) }
+                        rawDuplicates.filterNot { shinkuPreferences.isManualUnmerge(manga, it.manga) }
                     } else {
                         rawDuplicates
                     }
@@ -922,7 +923,7 @@ class MangaScreenModel(
 
     fun neverGroup(targetManga: Manga) {
         val manga = successState?.manga ?: return
-        shinkuPreferences.addManualUnmerge(manga.id, targetManga.id)
+        shinkuPreferences.addManualUnmerge(manga, targetManga)
         toggleFavorite(onRemoved = {}, checkDuplicate = false)
     }
 
@@ -1826,7 +1827,14 @@ class MangaScreenModel(
         }
     }
 
+    private var metadataFixJob: Job? = null
+
+    fun cancelMetadataFix() {
+        metadataFixJob?.cancel()
+    }
+
     fun fixMetadataWithAi() {
+        if (metadataFixJob?.isActive == true) return
         val state = successState ?: return
         val manga = state.manga
         val apiKey = shinkuPreferences.geminiApiKey().get()
@@ -1837,8 +1845,9 @@ class MangaScreenModel(
             return
         }
 
-        screenModelScope.launchIO {
-            updateSuccessState { it.copy(dialog = Dialog.FixingMetadata) }
+        metadataFixJob = screenModelScope.launchIO {
+            var approved = false
+            var declined = false
             try {
                 val enriched = geminiVibeSearch.enrichMetadata(
                     manga.title,
@@ -1847,6 +1856,14 @@ class MangaScreenModel(
                     model,
                 ) { destination, prompt ->
                     remoteAiConsent.authorize(destination, prompt, MR.strings.remote_ai_metadata_title)
+                        .also { selected ->
+                            if (selected == null) {
+                                declined = true
+                            } else {
+                                approved = true
+                                updateSuccessState { it.copy(dialog = Dialog.FixingMetadata) }
+                            }
+                        }
                 }
 
                 if (enriched != null) {
@@ -1862,7 +1879,7 @@ class MangaScreenModel(
                     withUIContext {
                         context.toast(MR.strings.action_done)
                     }
-                } else {
+                } else if (!declined) {
                     withUIContext {
                         context.toast(context.stringResource(SYMR.strings.ai_fix_error, "AI returned no result"))
                     }
@@ -1875,7 +1892,7 @@ class MangaScreenModel(
                     context.toast(context.stringResource(SYMR.strings.ai_fix_error, e.message ?: "Unknown error"))
                 }
             } finally {
-                dismissDialog()
+                if (approved) dismissDialog()
             }
         }
     }

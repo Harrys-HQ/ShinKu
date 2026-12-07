@@ -1,13 +1,13 @@
 package com.shinku.reader.data.updates
 
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
 import com.shinku.reader.data.AndroidDatabaseHandler
 import com.shinku.reader.data.DatabaseHandler
 import com.shinku.reader.domain.manga.model.MangaCover
 import com.shinku.reader.domain.updates.model.UpdatesWithRelations
 import com.shinku.reader.domain.updates.repository.UpdatesRepository
 import com.shinku.reader.view.UpdatesView
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 
 class UpdatesRepositoryImpl(
     private val databaseHandler: DatabaseHandler,

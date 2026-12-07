@@ -1,8 +1,8 @@
 package com.shinku.reader.data.release
 
+import com.shinku.reader.domain.release.model.Release
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import com.shinku.reader.domain.release.model.Release
 
 /**
  * Contains information about the latest release from GitHub.

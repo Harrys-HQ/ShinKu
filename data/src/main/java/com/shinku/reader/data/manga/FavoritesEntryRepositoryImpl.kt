@@ -1,11 +1,11 @@
 package com.shinku.reader.data.manga
 
-import logcat.LogPriority
 import com.shinku.reader.core.common.util.system.logcat
 import com.shinku.reader.data.DatabaseHandler
 import com.shinku.reader.domain.manga.model.FavoriteEntry
 import com.shinku.reader.domain.manga.model.FavoriteEntryAlternative
 import com.shinku.reader.domain.manga.repository.FavoritesEntryRepository
+import logcat.LogPriority
 
 class FavoritesEntryRepositoryImpl(
     private val handler: DatabaseHandler,

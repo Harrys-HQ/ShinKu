@@ -53,6 +53,7 @@ import com.shinku.reader.domain.manga.model.CustomMangaInfo
 import com.shinku.reader.domain.manga.model.Manga
 import com.shinku.reader.domain.manga.model.MangaUpdate
 import com.shinku.reader.domain.manga.model.applyFilter
+import com.shinku.reader.domain.manga.model.asMangaCover
 import com.shinku.reader.domain.manga.model.dedupeByMergeGroup
 import com.shinku.reader.domain.source.service.SourceManager
 import com.shinku.reader.domain.source.service.SourcePreferences
@@ -148,6 +149,7 @@ class LibraryScreenModel(
     syncPreferences: SyncPreferences = Injekt.get(),
     private val shinkuPreferences: com.shinku.reader.exh.source.ShinKuPreferences = Injekt.get(),
     private val getMergeGroupMemberships: GetMergeGroupMemberships = Injekt.get(),
+    private val mergeGroupRepository: com.shinku.reader.domain.manga.repository.MergeGroupRepository = Injekt.get(),
     private val getHistory: com.shinku.reader.domain.history.interactor.GetHistory = Injekt.get(),
     private val getManga: com.shinku.reader.domain.manga.interactor.GetManga = Injekt.get(),
     // SY <--
@@ -588,8 +590,8 @@ class LibraryScreenModel(
         // SY <--
 
         val sortAlphabetically: (LibraryItem, LibraryItem) -> Int = { manga1, manga2 ->
-            val title1 = manga1.libraryManga.manga.title.lowercase()
-            val title2 = manga2.libraryManga.manga.title.lowercase()
+            val title1 = manga1.displayTitle.lowercase()
+            val title2 = manga2.displayTitle.lowercase()
             title1.compareToWithCollator(title2)
         }
 
@@ -740,9 +742,18 @@ class LibraryScreenModel(
             getLibraryItemPreferencesFlow(),
             downloadCache.changes,
             getMergeGroupMemberships.subscribe(),
-        ) { rawLibraryManga, preferences, _, mergeGroups ->
-            val libraryManga = if (shinkuPreferences.enableLibraryMergeGroups().get()) {
+            mergeGroupRepository.subscribeDisplays(),
+        ) { rawLibraryManga, preferences, _, mergeGroups, groupDisplays ->
+            val groupingEnabled = shinkuPreferences.enableLibraryMergeGroups().get()
+            val byId = if (groupingEnabled && mergeGroups.isNotEmpty()) rawLibraryManga.associateBy { it.id } else emptyMap()
+            val libraryManga = if (groupingEnabled) {
+                val preferred = mutableMapOf<Long, LibraryManga>()
+                // Memberships arrive in source priority order. Keep the original list position for each group.
+                mergeGroups.forEach { (mangaId, groupId) ->
+                    byId[mangaId]?.let { preferred.putIfAbsent(groupId, it) }
+                }
                 rawLibraryManga.dedupeByMergeGroup(mergeGroups) { it.manga.id }
+                    .map { item -> mergeGroups[item.id]?.let(preferred::get) ?: item }
             } else {
                 rawLibraryManga
             }
@@ -752,6 +763,8 @@ class LibraryScreenModel(
                 emptyMap()
             }
             libraryManga.map { manga ->
+                val display = if (groupingEnabled) mergeGroups[manga.id]?.let(groupDisplays::get) else null
+                val coverManga = display?.coverMangaId?.takeIf { mergeGroups[it] == mergeGroups[manga.id] }?.let(byId::get)
                 LibraryItem(
                     libraryManga = manga,
                     downloadCount = if (preferences.downloadBadge) {
@@ -785,6 +798,8 @@ class LibraryScreenModel(
                     } else {
                         ""
                     },
+                    displayTitleOverride = display?.title,
+                    coverOverride = coverManga?.manga?.asMangaCover(),
                 )
             }
         }

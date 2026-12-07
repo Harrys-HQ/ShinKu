@@ -3,11 +3,17 @@ package com.shinku.reader.extension
 import android.content.Context
 import android.graphics.drawable.Drawable
 import androidx.core.content.ContextCompat
+import com.shinku.reader.R
+import com.shinku.reader.core.common.util.lang.withUIContext
+import com.shinku.reader.core.common.util.system.logcat
 import com.shinku.reader.domain.diagnostics.DiagnosticRedactor
 import com.shinku.reader.domain.diagnostics.ExtensionLoadIssue
 import com.shinku.reader.domain.extension.interactor.TrustExtension
+import com.shinku.reader.domain.source.model.StubSource
 import com.shinku.reader.domain.source.service.SourcePreferences
-import com.shinku.reader.R
+import com.shinku.reader.exh.log.xLogD
+import com.shinku.reader.exh.source.BlacklistedSources
+import com.shinku.reader.exh.source.MERGED_SOURCE_ID
 import com.shinku.reader.extension.api.ExtensionApi
 import com.shinku.reader.extension.api.ExtensionUpdateNotifier
 import com.shinku.reader.extension.model.Extension
@@ -16,10 +22,8 @@ import com.shinku.reader.extension.model.LoadResult
 import com.shinku.reader.extension.util.ExtensionInstallReceiver
 import com.shinku.reader.extension.util.ExtensionInstaller
 import com.shinku.reader.extension.util.ExtensionLoader
+import com.shinku.reader.i18n.MR
 import com.shinku.reader.util.system.toast
-import com.shinku.reader.exh.log.xLogD
-import com.shinku.reader.exh.source.BlacklistedSources
-import com.shinku.reader.exh.source.MERGED_SOURCE_ID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -31,18 +35,14 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import logcat.LogPriority
-import com.shinku.reader.core.common.util.lang.withUIContext
-import com.shinku.reader.core.common.util.system.logcat
-import com.shinku.reader.domain.source.model.StubSource
-import com.shinku.reader.i18n.MR
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.util.Locale
@@ -91,7 +91,6 @@ class ExtensionManager(
         return availableExtensionMapFlow.value[pkgName]
     }
 
-
     private val untrustedExtensionMapFlow = MutableStateFlow(emptyMap<String, Extension.Untrusted>())
     val untrustedExtensionsFlow = untrustedExtensionMapFlow.mapExtensionsOnceInitialized()
 
@@ -107,6 +106,25 @@ class ExtensionManager(
         scope.launch(Dispatchers.IO) {
             initExtensions()
             ExtensionInstallReceiver(InstallationListener()).register(context)
+        }
+    }
+
+    fun refreshPendingRepositoryKeys() {
+        scope.launch(Dispatchers.IO) {
+            if (Injekt.get<com.shinku.reader.domain.extensionrepo.interactor.UpdateExtensionRepo>().refreshPendingSigningKeys()) {
+                reloadNewlyTrustedExtensions()
+            }
+        }
+    }
+
+    internal suspend fun reloadNewlyTrustedExtensions() {
+        isInitialized.first { it }
+        for ((packageName, untrusted) in untrustedExtensionMapFlow.value) {
+            val result = ExtensionLoader.loadExtensionFromPkgName(context, packageName)
+            if (result is LoadResult.Success && untrustedExtensionMapFlow.value[packageName] == untrusted) {
+                registerNewExtension(result.extension)
+                untrustedExtensionMapFlow.update { it - packageName }
+            }
         }
     }
 
@@ -509,5 +527,4 @@ class ExtensionManager(
     private fun <T : Extension> StateFlow<Map<String, T>>.mapExtensionsOnceInitialized(): Flow<List<T>> {
         return onStart { isInitialized.first { it } }.map { it.values.toList() }
     }
-
 }

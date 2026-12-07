@@ -29,6 +29,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.decodeFromByteArray
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.okio.decodeFromBufferedSource
@@ -77,7 +78,7 @@ internal class ExtensionApi {
                 .mapValues { (_, list) ->
                     list.maxWith(
                         compareBy<Extension.Available> { it.versionCode }
-                            .thenBy { it.libVersion }
+                            .thenBy { it.libVersion },
                     )
                 }
                 .values
@@ -89,9 +90,10 @@ internal class ExtensionApi {
         val repoBaseUrl = extRepo.baseUrl
         return try {
             // Prefer protobuf index (Keiyoushi and modern repos stub/deprecate index.min.json)
-            val extensions = fetchProtobufExtensions(repoBaseUrl)
-                ?.takeIf { it.isNotEmpty() }
-                ?: fetchJsonExtensions(repoBaseUrl)
+            val extensions = loadExtensionIndex(
+                protobuf = { fetchProtobufExtensions(repoBaseUrl) },
+                json = { fetchJsonExtensions(repoBaseUrl) },
+            )
             recordPassiveRepoResult(extRepo, extensions.size, error = null)
             extensions
         } catch (e: CancellationException) {
@@ -125,7 +127,7 @@ internal class ExtensionApi {
                     throwable = error,
                     isNetworkAvailable = true,
                     probeType = HealthProbeType.REPO_INDEX_FETCH,
-                    phase = DiagnosticPhase.REPOSITORY_FETCH,
+                    phase = if (error is ExtensionIndexFormatException) DiagnosticPhase.INDEX_PARSE else DiagnosticPhase.REPOSITORY_FETCH,
                     targetUrl = repo.baseUrl,
                 )
                 RepositoryHealthCheck(
@@ -144,35 +146,30 @@ internal class ExtensionApi {
         }
     }
 
-    private suspend fun fetchProtobufExtensions(repoBaseUrl: String): List<Extension.Available>? {
-        return try {
-            val response = networkService.client
-                .newCall(GET("$repoBaseUrl/index.pb"))
-                .awaitSuccess()
+    private suspend fun fetchProtobufExtensions(repoBaseUrl: String): List<Extension.Available> {
+        val response = networkService.client
+            .newCall(GET("$repoBaseUrl/index.pb"))
+            .awaitSuccess()
 
-            val indexDto = protoBuf.decodeFromByteArray<ExtensionIndexDto>(response.readProtobufIndexBytes())
+        val indexDto = decodeExtensionIndex { protoBuf.decodeFromByteArray<ExtensionIndexDto>(response.readProtobufIndexBytes()) }
 
-            val extensions = if (indexDto.extensionList != null && indexDto.extensionList.extensions.isNotEmpty()) {
-                indexDto.extensionList.extensions
-            } else if (!indexDto.extensionListUrl.isNullOrEmpty()) {
-                val listUrl = when {
-                    indexDto.extensionListUrl.startsWith("http://") || indexDto.extensionListUrl.startsWith("https://") -> indexDto.extensionListUrl
-                    indexDto.extensionListUrl.startsWith("/") -> "$repoBaseUrl${indexDto.extensionListUrl}"
-                    else -> "$repoBaseUrl/${indexDto.extensionListUrl}"
-                }
-                val listResponse = networkService.client.newCall(GET(listUrl)).awaitSuccess()
-                protoBuf.decodeFromByteArray<ExtensionIndexDto.ExtensionList>(listResponse.readProtobufIndexBytes()).extensions
-            } else {
-                emptyList()
+        val extensions = if (indexDto.extensionList != null && indexDto.extensionList.extensions.isNotEmpty()) {
+            indexDto.extensionList.extensions
+        } else if (!indexDto.extensionListUrl.isNullOrEmpty()) {
+            val listUrl = when {
+                indexDto.extensionListUrl.startsWith("http://") || indexDto.extensionListUrl.startsWith("https://") -> indexDto.extensionListUrl
+                indexDto.extensionListUrl.startsWith("/") -> "$repoBaseUrl${indexDto.extensionListUrl}"
+                else -> "$repoBaseUrl/${indexDto.extensionListUrl}"
             }
-
-            extensions.toAvailableExtensions(repoBaseUrl).takeIf { it.isNotEmpty() }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            logcat(LogPriority.DEBUG, e) { "Failed to get protobuf extensions from $repoBaseUrl" }
-            null
+            val listResponse = networkService.client.newCall(GET(listUrl)).awaitSuccess()
+            decodeExtensionIndex {
+                protoBuf.decodeFromByteArray<ExtensionIndexDto.ExtensionList>(listResponse.readProtobufIndexBytes())
+            }.extensions
+        } else {
+            emptyList()
         }
+
+        return extensions.toAvailableExtensions(repoBaseUrl)
     }
 
     private suspend fun fetchJsonExtensions(repoBaseUrl: String): List<Extension.Available> {
@@ -190,8 +187,10 @@ internal class ExtensionApi {
 
         return response.use {
             val source = it.body.source()
-            source.requireExtensionIndexSize()
-            json.decodeFromBufferedSource(serializer<List<ExtensionJsonObject>>(), source).toExtensions(repoBaseUrl)
+            decodeExtensionIndex {
+                source.requireExtensionIndexSize()
+                json.decodeFromBufferedSource(serializer<List<ExtensionJsonObject>>(), source)
+            }.toExtensions(repoBaseUrl)
         }
     }
 
@@ -355,7 +354,41 @@ internal class ExtensionApi {
 
 internal const val MAX_EXTENSION_INDEX_BYTES = 16L * 1024 * 1024
 
-internal class ExtensionIndexTooLargeException : IOException("Extension index exceeds 16 MiB")
+internal open class ExtensionIndexFormatException(message: String, cause: Throwable? = null) : IOException(message, cause)
+
+internal class ExtensionIndexTooLargeException : ExtensionIndexFormatException("Extension index exceeds 16 MiB")
+
+private inline fun <T> decodeExtensionIndex(decode: () -> T): T {
+    try {
+        return decode()
+    } catch (e: SerializationException) {
+        throw ExtensionIndexFormatException("Invalid extension index", e)
+    }
+}
+
+internal suspend fun <T> loadExtensionIndex(
+    protobuf: suspend () -> List<T>,
+    json: suspend () -> List<T>,
+): List<T> {
+    var protobufFailure: ExtensionIndexFormatException? = null
+    try {
+        val extensions = protobuf()
+        if (extensions.isNotEmpty()) return extensions
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: ExtensionIndexFormatException) {
+        protobufFailure = e
+    } catch (_: Exception) {
+        // Some repositories only publish a JSON index.
+    }
+    return try {
+        json()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        throw protobufFailure ?: e
+    }
+}
 
 internal fun BufferedSource.requireExtensionIndexSize() {
     if (request(MAX_EXTENSION_INDEX_BYTES + 1)) throw ExtensionIndexTooLargeException()
@@ -369,17 +402,18 @@ internal fun BufferedSource.readExtensionIndexBytes(): ByteArray {
 internal fun Response.readProtobufIndexBytes(): ByteArray = use { response ->
     val source = response.body.source()
     source.requireExtensionIndexSize()
-    source.decompressIfGzipped().use { it.readExtensionIndexBytes() }
+    try {
+        source.decompressIfGzipped().use { it.readExtensionIndexBytes() }
+    } catch (e: ExtensionIndexFormatException) {
+        throw e
+    } catch (e: IOException) {
+        // The complete network body was read above, so a read error here is in decoding it.
+        throw ExtensionIndexFormatException("Invalid compressed extension index", e)
+    }
 }
 
 internal fun BufferedSource.decompressIfGzipped(): BufferedSource {
-    val isGzip = peek().use { peeked ->
-        try {
-            peeked.readShort().toInt() and 0xFFFF == 0x1f8b
-        } catch (_: Exception) {
-            false
-        }
-    }
+    val isGzip = request(2) && buffer[0] == 0x1f.toByte() && buffer[1] == 0x8b.toByte()
     return if (isGzip) gzip().buffer() else this
 }
 

@@ -13,19 +13,25 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import cafe.adriel.voyager.navigator.Navigator
 import com.shinku.reader.domain.base.BasePreferences
+import com.shinku.reader.domain.manga.model.Manga
+import com.shinku.reader.domain.manga.repository.MangaRepository
 import com.shinku.reader.domain.source.interactor.RemoteAiContext
 import com.shinku.reader.domain.source.interactor.RemoteAiPrompt
 import com.shinku.reader.domain.source.interactor.TranslationGlossary
+import com.shinku.reader.exh.source.ShinKuPreferences
 import com.shinku.reader.presentation.components.SelectRemoteAiContextDialog
 import com.shinku.reader.presentation.reader.dialog.AreaOcrCropOverlay
 import com.shinku.reader.presentation.reader.dialog.AreaTranslationResultDialog
 import com.shinku.reader.presentation.reader.dialog.BatchTranslationProgressDialog
 import com.shinku.reader.presentation.reader.dialog.ReaderRemoteTranslationDialog
-import com.shinku.reader.presentation.reader.dialog.TranslationOptionsDialog
 import com.shinku.reader.presentation.reader.dialog.TranslationGlossaryDialog
+import com.shinku.reader.presentation.reader.dialog.TranslationOptionsDialog
 import com.shinku.reader.presentation.theme.TachiyomiTheme
 import com.shinku.reader.ui.main.MainActivity
+import com.shinku.reader.ui.manga.MangaScreen
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -126,6 +132,47 @@ class ReaderTranslationAuditTest {
         assertTrue(nodes().none { it.text?.contains("History fixture") == true })
         click("Send text")
         await { approved.get() == setOf(RemoteAiContext.GENRE_PREFERENCES) }
+    }
+
+    @Test fun fixWithAiShowsConsentBeforeProgressAndReturnsToEditOnCancel() {
+        val preferences = Injekt.get<ShinKuPreferences>()
+        val previousProvider = preferences.aiEngineProvider().get()
+        val previousKey = preferences.geminiApiKey().get()
+        val repository = Injekt.get<MangaRepository>()
+        val manga = runBlocking {
+            repository.insertNetworkManga(
+                listOf(
+                    Manga.create().copy(
+                        source = 0,
+                        url = "consent-fixture-${SystemClock.uptimeMillis()}",
+                        ogTitle = "Metadata consent fixture",
+                        favorite = true,
+                        initialized = true,
+                    ),
+                ),
+            ).single()
+        }
+        try {
+            preferences.aiEngineProvider().set("cloud")
+            preferences.geminiApiKey().set("fixture")
+            show { Navigator(MangaScreen(manga.id)) }
+            click("More options")
+            click("Edit info")
+            click("Fix with AI")
+            await { has("Send series details to AI?") && has("Send text") }
+            assertTrue(!target("Send text").isEnabled)
+            click("Include series details")
+            await { target("Send text").isEnabled }
+            click("Cancel")
+            await { has("Fix with AI") && has("Save") && !has("Send series details to AI?") }
+        } finally {
+            show {}
+            instrumentation.waitForIdleSync()
+            await { !has("More options") && !has("Fix with AI") }
+            preferences.aiEngineProvider().set(previousProvider)
+            preferences.geminiApiKey().set(previousKey)
+            runBlocking { repository.deleteManga(manga.id) }
+        }
     }
 
     @Test fun cloudChapterProgressKeepsCancelAvailableWithoutBackgroundAction() {

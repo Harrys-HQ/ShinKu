@@ -1,13 +1,13 @@
 package com.shinku.reader.data.history
 
-import kotlinx.coroutines.flow.Flow
-import logcat.LogPriority
 import com.shinku.reader.core.common.util.system.logcat
 import com.shinku.reader.data.DatabaseHandler
 import com.shinku.reader.domain.history.model.History
 import com.shinku.reader.domain.history.model.HistoryUpdate
 import com.shinku.reader.domain.history.model.HistoryWithRelations
 import com.shinku.reader.domain.history.repository.HistoryRepository
+import kotlinx.coroutines.flow.Flow
+import logcat.LogPriority
 
 class HistoryRepositoryImpl(
     private val handler: DatabaseHandler,

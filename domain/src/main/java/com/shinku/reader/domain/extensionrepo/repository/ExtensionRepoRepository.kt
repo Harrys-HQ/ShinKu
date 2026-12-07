@@ -1,7 +1,7 @@
 package com.shinku.reader.domain.extensionrepo.repository
 
-import kotlinx.coroutines.flow.Flow
 import com.shinku.reader.domain.extensionrepo.model.ExtensionRepo
+import kotlinx.coroutines.flow.Flow
 
 interface ExtensionRepoRepository {
 
@@ -42,6 +42,8 @@ interface ExtensionRepoRepository {
     }
 
     suspend fun replaceRepo(newRepo: ExtensionRepo)
+
+    suspend fun pinPendingSigningKey(pending: ExtensionRepo, refreshed: ExtensionRepo): Boolean
 
     suspend fun deleteRepo(baseUrl: String)
 }

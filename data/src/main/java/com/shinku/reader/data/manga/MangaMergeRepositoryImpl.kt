@@ -1,13 +1,13 @@
 package com.shinku.reader.data.manga
 
-import kotlinx.coroutines.flow.Flow
-import logcat.LogPriority
 import com.shinku.reader.core.common.util.system.logcat
 import com.shinku.reader.data.DatabaseHandler
 import com.shinku.reader.domain.manga.model.Manga
 import com.shinku.reader.domain.manga.model.MergeMangaSettingsUpdate
 import com.shinku.reader.domain.manga.model.MergedMangaReference
 import com.shinku.reader.domain.manga.repository.MangaMergeRepository
+import kotlinx.coroutines.flow.Flow
+import logcat.LogPriority
 
 class MangaMergeRepositoryImpl(
     private val handler: DatabaseHandler,

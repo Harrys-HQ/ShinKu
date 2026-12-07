@@ -1,12 +1,12 @@
 package com.shinku.reader.data.source
 
+import com.shinku.reader.domain.manga.model.Manga
+import com.shinku.reader.domain.manga.model.toDomainManga
+import com.shinku.reader.exh.metadata.metadata.RaisedSearchMetadata
 import eu.kanade.tachiyomi.source.CatalogueSource
 import eu.kanade.tachiyomi.source.model.FilterList
 import eu.kanade.tachiyomi.source.model.MangasPage
 import eu.kanade.tachiyomi.source.model.MetadataMangasPage
-import com.shinku.reader.exh.metadata.metadata.RaisedSearchMetadata
-import com.shinku.reader.domain.manga.model.toDomainManga
-import com.shinku.reader.domain.manga.model.Manga
 
 abstract class EHentaiPagingSource(
     override val source: CatalogueSource,

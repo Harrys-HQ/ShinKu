@@ -13,28 +13,54 @@ import androidx.paging.filter
 import androidx.paging.map
 import cafe.adriel.voyager.core.model.StateScreenModel
 import cafe.adriel.voyager.core.model.screenModelScope
-import dev.icerock.moko.resources.StringResource
+import com.shinku.reader.core.common.preference.CheckboxState
+import com.shinku.reader.core.common.preference.mapAsCheckboxState
+import com.shinku.reader.core.common.util.lang.launchIO
+import com.shinku.reader.core.common.util.lang.launchNonCancellable
+import com.shinku.reader.core.common.util.lang.withUIContext
 import com.shinku.reader.core.preference.asState
+import com.shinku.reader.data.cache.CoverCache
+import com.shinku.reader.domain.category.interactor.GetCategories
+import com.shinku.reader.domain.category.interactor.SetMangaCategories
+import com.shinku.reader.domain.category.model.Category
+import com.shinku.reader.domain.chapter.interactor.SetMangaDefaultChapterFlags
+import com.shinku.reader.domain.library.service.LibraryPreferences
+import com.shinku.reader.domain.manga.interactor.GetDuplicateLibraryManga
+import com.shinku.reader.domain.manga.interactor.GetFlatMetadataById
+import com.shinku.reader.domain.manga.interactor.GetManga
+import com.shinku.reader.domain.manga.interactor.GroupManga
 import com.shinku.reader.domain.manga.interactor.UpdateManga
+import com.shinku.reader.domain.manga.model.Manga
+import com.shinku.reader.domain.manga.model.MangaWithChapterCount
+import com.shinku.reader.domain.manga.model.toMangaUpdate
+import com.shinku.reader.domain.source.interactor.DeleteSavedSearchById
 import com.shinku.reader.domain.source.interactor.GetExhSavedSearch
 import com.shinku.reader.domain.source.interactor.GetIncognitoState
+import com.shinku.reader.domain.source.interactor.GetRemoteManga
+import com.shinku.reader.domain.source.interactor.InsertSavedSearch
+import com.shinku.reader.domain.source.model.EXHSavedSearch
+import com.shinku.reader.domain.source.model.SavedSearch
+import com.shinku.reader.domain.source.repository.SourcePagingSource
+import com.shinku.reader.domain.source.service.SourceManager
 import com.shinku.reader.domain.source.service.SourcePreferences
 import com.shinku.reader.domain.track.interactor.AddTracks
 import com.shinku.reader.domain.ui.UiPreferences
+import com.shinku.reader.exh.metadata.metadata.RaisedSearchMetadata
+import com.shinku.reader.exh.source.ExhPreferences
+import com.shinku.reader.exh.source.ShinKuPreferences
+import com.shinku.reader.exh.source.getMainSource
+import com.shinku.reader.exh.source.mangaDexSourceIds
+import com.shinku.reader.i18n.sy.SYMR
 import com.shinku.reader.presentation.util.ioCoroutineScope
 import com.shinku.reader.ui.browse.BrowseSelectionState
 import com.shinku.reader.ui.browse.BulkAddFavoritesHelper
 import com.shinku.reader.ui.browse.BulkFavoriteCoordinator
-import com.shinku.reader.data.cache.CoverCache
+import com.shinku.reader.util.removeCovers
+import dev.icerock.moko.resources.StringResource
 import eu.kanade.tachiyomi.source.CatalogueSource
 import eu.kanade.tachiyomi.source.model.FilterList
 import eu.kanade.tachiyomi.source.online.MetadataSource
 import eu.kanade.tachiyomi.source.online.all.MangaDex
-import com.shinku.reader.util.removeCovers
-import com.shinku.reader.exh.metadata.metadata.RaisedSearchMetadata
-import com.shinku.reader.exh.source.ExhPreferences
-import com.shinku.reader.exh.source.getMainSource
-import com.shinku.reader.exh.source.mangaDexSourceIds
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
@@ -54,32 +80,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
-import com.shinku.reader.core.common.preference.CheckboxState
-import com.shinku.reader.core.common.preference.mapAsCheckboxState
-import com.shinku.reader.core.common.util.lang.launchIO
-import com.shinku.reader.core.common.util.lang.launchNonCancellable
-import com.shinku.reader.core.common.util.lang.withUIContext
-import com.shinku.reader.domain.category.interactor.GetCategories
-import com.shinku.reader.domain.category.interactor.SetMangaCategories
-import com.shinku.reader.domain.manga.interactor.GroupManga
-import com.shinku.reader.exh.source.ShinKuPreferences
-import com.shinku.reader.domain.category.model.Category
-import com.shinku.reader.domain.chapter.interactor.SetMangaDefaultChapterFlags
-import com.shinku.reader.domain.library.service.LibraryPreferences
-import com.shinku.reader.domain.manga.interactor.GetDuplicateLibraryManga
-import com.shinku.reader.domain.manga.interactor.GetFlatMetadataById
-import com.shinku.reader.domain.manga.interactor.GetManga
-import com.shinku.reader.domain.manga.model.Manga
-import com.shinku.reader.domain.manga.model.MangaWithChapterCount
-import com.shinku.reader.domain.manga.model.toMangaUpdate
-import com.shinku.reader.domain.source.interactor.DeleteSavedSearchById
-import com.shinku.reader.domain.source.interactor.GetRemoteManga
-import com.shinku.reader.domain.source.interactor.InsertSavedSearch
-import com.shinku.reader.domain.source.model.EXHSavedSearch
-import com.shinku.reader.domain.source.model.SavedSearch
-import com.shinku.reader.domain.source.repository.SourcePagingSource
-import com.shinku.reader.domain.source.service.SourceManager
-import com.shinku.reader.i18n.sy.SYMR
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import xyz.nulldev.ts.api.http.serializer.FilterSerializer
@@ -422,7 +422,7 @@ open class BrowseSourceScreenModel(
     suspend fun getDuplicateLibraryManga(manga: Manga): List<MangaWithChapterCount> {
         val duplicates = getDuplicateLibraryManga.invoke(manga)
         return if (shinkuPreferences.enableLibraryMergeGroups().get()) {
-            duplicates.filterNot { shinkuPreferences.isManualUnmerge(manga.id, it.manga.id) }
+            duplicates.filterNot { shinkuPreferences.isManualUnmerge(manga, it.manga) }
         } else {
             duplicates
         }
@@ -436,7 +436,7 @@ open class BrowseSourceScreenModel(
     }
 
     fun neverGroup(manga1: Manga, manga2: Manga) {
-        shinkuPreferences.addManualUnmerge(manga1.id, manga2.id)
+        shinkuPreferences.addManualUnmerge(manga1, manga2)
         addFavorite(manga1)
     }
 

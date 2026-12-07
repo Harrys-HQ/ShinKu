@@ -1,7 +1,8 @@
 package com.shinku.reader.domain.extensionrepo.service
 
-import kotlinx.serialization.Serializable
 import com.shinku.reader.domain.extensionrepo.model.ExtensionRepo
+import com.shinku.reader.domain.extensionrepo.model.normalizeSigningKeyFingerprint
+import kotlinx.serialization.Serializable
 
 @Serializable
 data class ExtensionRepoMetaDto(
@@ -16,12 +17,12 @@ data class ExtensionRepoDto(
     val signingKeyFingerprint: String,
 )
 
-fun ExtensionRepoMetaDto.toExtensionRepo(baseUrl: String): ExtensionRepo {
+fun ExtensionRepoMetaDto.toExtensionRepo(baseUrl: String): ExtensionRepo? {
     return ExtensionRepo(
         baseUrl = baseUrl,
         name = meta.name,
         shortName = meta.shortName,
         website = meta.website,
-        signingKeyFingerprint = meta.signingKeyFingerprint,
+        signingKeyFingerprint = normalizeSigningKeyFingerprint(meta.signingKeyFingerprint) ?: return null,
     )
 }

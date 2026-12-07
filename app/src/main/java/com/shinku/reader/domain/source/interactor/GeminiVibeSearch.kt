@@ -349,7 +349,11 @@ class GeminiVibeSearch(
                 """.trimIndent()
 
                 val text = sendContext(
-                    RemoteAiPrompt(prompt, mapOf(RemoteAiContext.SERIES_DETAILS to "Series: $title\nDescription: $currentDescription")),
+                    RemoteAiPrompt(
+                        prompt,
+                        mapOf(RemoteAiContext.SERIES_DETAILS to "Series: $title\nDescription: $currentDescription"),
+                        required = setOf(RemoteAiContext.SERIES_DETAILS),
+                    ),
                     apiKey, model, authorize,
                 )
                 val start = text.indexOf("{")

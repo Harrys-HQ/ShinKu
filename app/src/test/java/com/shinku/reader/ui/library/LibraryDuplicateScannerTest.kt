@@ -1,6 +1,7 @@
 package com.shinku.reader.ui.library
 
 import com.shinku.reader.domain.library.model.LibraryManga
+import com.shinku.reader.domain.manga.model.IgnoredDuplicatePair
 import com.shinku.reader.domain.manga.model.Manga
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -82,7 +83,7 @@ class LibraryDuplicateScannerTest {
     fun `symmetric ignore excludes group regardless of chapter count order and counts ignored`() {
         val a1 = libManga(1L, 10L, "Solo Leveling", 180L)
         val a2 = libManga(2L, 20L, "solo leveling", 250L)
-        val ignoredPairs = setOf(LibraryDuplicateScanner.pairKey(1L, 2L))
+        val ignoredPairs = setOf(IgnoredDuplicatePair.legacyKey(1L, 2L))
 
         val visible = LibraryDuplicateScanner.findDuplicateGroups(
             libraryManga = listOf(a1, a2),
@@ -104,7 +105,7 @@ class LibraryDuplicateScannerTest {
         val a1 = libManga(1L, 10L, "Solo Leveling", 180L)
         val a2 = libManga(2L, 20L, "solo leveling", 250L)
         val a3 = libManga(3L, 30L, "Solo  Leveling", 190L)
-        val ignoredPairs = setOf(LibraryDuplicateScanner.pairKey(1L, 2L))
+        val ignoredPairs = setOf(IgnoredDuplicatePair.legacyKey(1L, 2L))
 
         val visible = LibraryDuplicateScanner.findDuplicateGroups(
             libraryManga = listOf(a1, a2, a3),
@@ -120,5 +121,18 @@ class LibraryDuplicateScannerTest {
         assertEquals(1, visible.size)
         assertEquals(listOf(2L, 3L, 1L), visible.first().entries.map { it.id })
         assertEquals(0, ignoredCount)
+    }
+
+    @Test
+    fun `ignored source entries stay ignored after their database ids change`() {
+        val first = libManga(1, 10, "Solo Leveling", 10)
+        val second = libManga(2, 20, "Solo Leveling", 20)
+        val ignored = setOf(IgnoredDuplicatePair.key(IgnoredDuplicatePair.identity(first.manga), IgnoredDuplicatePair.identity(second.manga)))
+        val restored = listOf(
+            first.copy(manga = first.manga.copy(id = 101)),
+            second.copy(manga = second.manga.copy(id = 102)),
+        )
+        assertTrue(LibraryDuplicateScanner.findDuplicateGroups(restored, emptyMap(), ignored).isEmpty())
+        assertEquals(1, LibraryDuplicateScanner.countIgnoredDuplicateGroups(restored, emptyMap(), ignored))
     }
 }

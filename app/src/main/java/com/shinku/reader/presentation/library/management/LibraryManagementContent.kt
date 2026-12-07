@@ -36,6 +36,7 @@ import com.shinku.reader.presentation.core.screens.LoadingScreen
 import com.shinku.reader.presentation.core.theme.SanctuaryBrushes
 import com.shinku.reader.presentation.core.theme.SanctuaryElevation
 import com.shinku.reader.presentation.core.theme.SanctuaryShapes
+import com.shinku.reader.ui.library.ActiveMergeGroupUi
 import com.shinku.reader.ui.library.DuplicateMangaGroup
 import com.shinku.reader.ui.library.LibraryManagementScreenModel
 import kotlinx.collections.immutable.persistentListOf
@@ -58,6 +59,7 @@ fun LibraryManagementContent(
     onGroupAll: (DuplicateMangaGroup) -> Unit,
     onIgnoreDuplicateGroup: (DuplicateMangaGroup) -> Unit,
     onRequestRemoveMember: (LibraryManga) -> Unit,
+    onEditGroupDisplay: (ActiveMergeGroupUi) -> Unit,
     onRequestResetIgnored: () -> Unit,
     onMigrateManga: (LibraryManga) -> Unit,
     onMigrateAll: (List<LibraryManga>) -> Unit,
@@ -115,6 +117,7 @@ fun LibraryManagementContent(
                     getSourceName = getSourceName,
                     onOpenManga = onOpenManga,
                     onRequestRemoveMember = onRequestRemoveMember,
+                    onEditGroupDisplay = onEditGroupDisplay,
                     modifier = Modifier.weight(1f),
                 )
                 LibraryManagementTab.MISSING -> UnavailableSourcesSection(

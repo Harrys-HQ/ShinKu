@@ -53,23 +53,36 @@ import cafe.adriel.voyager.navigator.NavigatorDisposeBehavior
 import cafe.adriel.voyager.navigator.currentOrThrow
 import com.google.firebase.Firebase
 import com.google.firebase.analytics.analytics
+import com.shinku.reader.BuildConfig
+import com.shinku.reader.core.common.Constants
+import com.shinku.reader.core.common.util.lang.launchIO
+import com.shinku.reader.core.common.util.system.logcat
+import com.shinku.reader.core.migration.Migrator
+import com.shinku.reader.data.cache.ChapterCache
+import com.shinku.reader.data.download.DownloadCache
+import com.shinku.reader.data.notification.NotificationReceiver
+import com.shinku.reader.data.updater.AppUpdateChecker
 import com.shinku.reader.domain.base.BasePreferences
+import com.shinku.reader.domain.library.service.LibraryPreferences
+import com.shinku.reader.domain.release.interactor.GetApplicationRelease
 import com.shinku.reader.domain.source.interactor.GetIncognitoState
+import com.shinku.reader.exh.debug.DebugToggles
+import com.shinku.reader.exh.log.DebugModeOverlay
+import com.shinku.reader.exh.source.BlacklistedSources
+import com.shinku.reader.exh.source.ExhPreferences
+import com.shinku.reader.exh.syDebugVersion
+import com.shinku.reader.extension.api.ExtensionApi
 import com.shinku.reader.presentation.components.AppStateBanners
 import com.shinku.reader.presentation.components.DownloadedOnlyBannerBackgroundColor
 import com.shinku.reader.presentation.components.IncognitoModeBannerBackgroundColor
 import com.shinku.reader.presentation.components.IndexingBannerBackgroundColor
+import com.shinku.reader.presentation.core.components.material.Scaffold
+import com.shinku.reader.presentation.core.util.collectAsState
 import com.shinku.reader.presentation.more.settings.screen.about.WhatsNewDialog
 import com.shinku.reader.presentation.more.settings.screen.browse.ExtensionReposScreen
 import com.shinku.reader.presentation.more.settings.screen.data.RestoreBackupScreen
 import com.shinku.reader.presentation.util.AssistContentScreen
 import com.shinku.reader.presentation.util.DefaultNavigatorScreenTransition
-import com.shinku.reader.BuildConfig
-import com.shinku.reader.data.cache.ChapterCache
-import com.shinku.reader.data.download.DownloadCache
-import com.shinku.reader.data.notification.NotificationReceiver
-import com.shinku.reader.data.updater.AppUpdateChecker
-import com.shinku.reader.extension.api.ExtensionApi
 import com.shinku.reader.ui.base.activity.BaseActivity
 import com.shinku.reader.ui.browse.source.browse.BrowseSourceScreen
 import com.shinku.reader.ui.browse.source.globalsearch.GlobalSearchScreen
@@ -83,11 +96,6 @@ import com.shinku.reader.util.system.isNavigationBarNeedsScrim
 import com.shinku.reader.util.system.isPreviewBuildType
 import com.shinku.reader.util.system.setHighRefreshRate
 import com.shinku.reader.util.view.setComposeContent
-import com.shinku.reader.exh.debug.DebugToggles
-import com.shinku.reader.exh.log.DebugModeOverlay
-import com.shinku.reader.exh.source.BlacklistedSources
-import com.shinku.reader.exh.source.ExhPreferences
-import com.shinku.reader.exh.syDebugVersion
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -97,14 +105,6 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import logcat.LogPriority
-import com.shinku.reader.core.migration.Migrator
-import com.shinku.reader.core.common.Constants
-import com.shinku.reader.core.common.util.lang.launchIO
-import com.shinku.reader.core.common.util.system.logcat
-import com.shinku.reader.domain.library.service.LibraryPreferences
-import com.shinku.reader.domain.release.interactor.GetApplicationRelease
-import com.shinku.reader.presentation.core.components.material.Scaffold
-import com.shinku.reader.presentation.core.util.collectAsState
 import uy.kohesive.injekt.injectLazy
 import java.util.LinkedList
 
@@ -119,6 +119,9 @@ class MainActivity : BaseActivity() {
 
     private val downloadCache: DownloadCache by injectLazy()
     private val chapterCache: ChapterCache by injectLazy()
+    private val extensionManager: com.shinku.reader.extension.ExtensionManager by injectLazy()
+    private val shinkuPreferences: com.shinku.reader.exh.source.ShinKuPreferences by injectLazy()
+    private val mangaRepository: com.shinku.reader.domain.manga.repository.MangaRepository by injectLazy()
 
     private val getIncognitoState: GetIncognitoState by injectLazy()
 
@@ -181,6 +184,15 @@ class MainActivity : BaseActivity() {
                     didMigration = Migrator.await()
                     migrationDone = true
                     Migrator.release()
+                    extensionManager.refreshPendingRepositoryKeys()
+                    lifecycleScope.launchIO {
+                        val pairs = shinkuPreferences.mangaManualUnmerges().get()
+                        val ids = pairs.mapNotNull(com.shinku.reader.domain.manga.model.IgnoredDuplicatePair::legacyIds)
+                            .flatMap { listOf(it.first, it.second) }
+                        if (ids.isNotEmpty()) {
+                            shinkuPreferences.upgradeManualUnmerges(mangaRepository.getMangaByIds(ids).associateBy { it.id })
+                        }
+                    }
                 } else {
                     migrationDone = true
                 }

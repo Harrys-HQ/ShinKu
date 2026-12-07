@@ -81,7 +81,7 @@ class BulkAddFavoritesHelper(
 
                 val duplicates = getDuplicateLibraryManga.invoke(current)
                 val activeDuplicates = if (mergeGroupsEnabled) {
-                    duplicates.filterNot { shinkuPreferences.isManualUnmerge(current.id, it.manga.id) }
+                    duplicates.filterNot { shinkuPreferences.isManualUnmerge(current, it.manga) }
                 } else {
                     duplicates
                 }

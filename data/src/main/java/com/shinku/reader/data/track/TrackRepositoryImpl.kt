@@ -1,9 +1,9 @@
 package com.shinku.reader.data.track
 
-import kotlinx.coroutines.flow.Flow
 import com.shinku.reader.data.DatabaseHandler
 import com.shinku.reader.domain.track.model.Track
 import com.shinku.reader.domain.track.repository.TrackRepository
+import kotlinx.coroutines.flow.Flow
 
 class TrackRepositoryImpl(
     private val handler: DatabaseHandler,

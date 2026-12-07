@@ -1,5 +1,11 @@
 # ShinKu Changelog
 
+## 2.8.7 (2026-12-08)
+
+- **Merge groups.** Repeated grouping and group merges are safe. The library respects source order, shows custom group titles and covers, and remembers ignored duplicate pairs when source entries are re-added.
+- **Fix with AI.** Review and approve the series details before sending. Cancelling consent returns to Edit Info.
+- **Extension repositories.** Refresh legacy signing-key placeholders over HTTPS, recognize equivalent fingerprint formats, and distinguish invalid indexes from loading failures while retaining working JSON fallbacks.
+
 ## 2.8.6 (2026-11-29)
 
 - **Library organization.** Preview on-device AI groups before applying them, rerun grouping, or undo generated memberships. Set daily, weekly, global, or manual-only update schedules per category and organize categories under a single parent. Native backups keep schedules and parent relationships.

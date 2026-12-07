@@ -2,6 +2,7 @@ package com.shinku.reader.ui.library
 
 import androidx.compose.runtime.Immutable
 import com.shinku.reader.domain.library.model.LibraryManga
+import com.shinku.reader.domain.manga.model.IgnoredDuplicatePair
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 
@@ -19,10 +20,6 @@ object LibraryDuplicateScanner {
 
     fun normalizeTitle(title: String): String {
         return title.trim().replace(multiWhitespaceRegex, " ").lowercase()
-    }
-
-    fun pairKey(id1: Long, id2: Long): String {
-        return "${minOf(id1, id2)},${maxOf(id1, id2)}"
     }
 
     fun findDuplicateGroups(
@@ -80,6 +77,7 @@ object LibraryDuplicateScanner {
         manualUnmergePairs: Set<String>,
     ): Boolean {
         if (manualUnmergePairs.isEmpty()) return false
+        val identities = entries.map { IgnoredDuplicatePair.identity(it.manga) }
         for (i in 0 until entries.size) {
             for (j in i + 1 until entries.size) {
                 val first = entries[i]
@@ -87,7 +85,10 @@ object LibraryDuplicateScanner {
                 val group1 = memberships[first.id]
                 val group2 = memberships[second.id]
                 val sameGroup = group1 != null && group1 == group2
-                if (!sameGroup && pairKey(first.id, second.id) !in manualUnmergePairs) {
+                if (!sameGroup &&
+                    IgnoredDuplicatePair.legacyKey(first.id, second.id) !in manualUnmergePairs &&
+                    IgnoredDuplicatePair.key(identities[i], identities[j]) !in manualUnmergePairs
+                ) {
                     return false
                 }
             }
