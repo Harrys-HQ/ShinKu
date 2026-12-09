@@ -9,25 +9,25 @@ import coil3.asDrawable
 import coil3.imageLoader
 import coil3.request.ImageRequest
 import coil3.size.Size
-import com.shinku.reader.domain.manga.interactor.UpdateManga
+import com.shinku.reader.core.common.i18n.stringResource
+import com.shinku.reader.core.common.util.lang.launchIO
+import com.shinku.reader.core.common.util.lang.withIOContext
+import com.shinku.reader.core.common.util.lang.withUIContext
+import com.shinku.reader.core.common.util.system.logcat
 import com.shinku.reader.data.cache.CoverCache
 import com.shinku.reader.data.saver.Image
 import com.shinku.reader.data.saver.ImageSaver
 import com.shinku.reader.data.saver.Location
+import com.shinku.reader.domain.manga.interactor.GetManga
+import com.shinku.reader.domain.manga.interactor.UpdateManga
+import com.shinku.reader.domain.manga.model.Manga
+import com.shinku.reader.i18n.MR
 import com.shinku.reader.util.editCover
 import com.shinku.reader.util.system.getBitmapOrNull
 import com.shinku.reader.util.system.toShareIntent
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import logcat.LogPriority
-import com.shinku.reader.core.common.i18n.stringResource
-import com.shinku.reader.core.common.util.lang.launchIO
-import com.shinku.reader.core.common.util.lang.withIOContext
-import com.shinku.reader.core.common.util.lang.withUIContext
-import com.shinku.reader.core.common.util.system.logcat
-import com.shinku.reader.domain.manga.interactor.GetManga
-import com.shinku.reader.domain.manga.model.Manga
-import com.shinku.reader.i18n.MR
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
@@ -51,9 +51,10 @@ class MangaCoverScreenModel(
     fun saveCover(context: Context) {
         screenModelScope.launch {
             try {
-                saveCoverInternal(context, temp = false)
+                val uri = saveCoverInternal(context, temp = false)
+                val message = if (uri != null) MR.strings.cover_saved else MR.strings.error_saving_cover
                 snackbarHostState.showSnackbar(
-                    context.stringResource(MR.strings.cover_saved),
+                    context.stringResource(message),
                     withDismissAction = true,
                 )
             } catch (e: Throwable) {
