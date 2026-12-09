@@ -1,6 +1,7 @@
 package com.shinku.reader.data.track.kitsu
 
 import androidx.core.net.toUri
+import com.shinku.reader.core.common.util.lang.withIOContext
 import com.shinku.reader.data.database.models.Track
 import com.shinku.reader.data.track.kitsu.dto.KitsuAddMangaResult
 import com.shinku.reader.data.track.kitsu.dto.KitsuAlgoliaSearchResult
@@ -11,13 +12,14 @@ import com.shinku.reader.data.track.kitsu.dto.KitsuOAuth
 import com.shinku.reader.data.track.kitsu.dto.KitsuSearchResult
 import com.shinku.reader.data.track.model.TrackMangaMetadata
 import com.shinku.reader.data.track.model.TrackSearch
+import com.shinku.reader.util.lang.htmlDecode
 import eu.kanade.tachiyomi.network.DELETE
 import eu.kanade.tachiyomi.network.GET
 import eu.kanade.tachiyomi.network.POST
 import eu.kanade.tachiyomi.network.awaitSuccess
+import eu.kanade.tachiyomi.network.interceptor.rateLimit
 import eu.kanade.tachiyomi.network.jsonMime
 import eu.kanade.tachiyomi.network.parseAs
-import com.shinku.reader.util.lang.htmlDecode
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -29,17 +31,20 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
-import com.shinku.reader.core.common.util.lang.withIOContext
 import uy.kohesive.injekt.injectLazy
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
+import kotlin.time.Duration.Companion.seconds
 import com.shinku.reader.domain.track.model.Track as DomainTrack
 
 class KitsuApi(private val client: OkHttpClient, interceptor: KitsuInterceptor) {
 
     private val json: Json by injectLazy()
 
-    private val authClient = client.newBuilder().addInterceptor(interceptor).build()
+    private val authClient = client.newBuilder()
+        .addInterceptor(interceptor)
+        .rateLimit(permits = 8, period = 15.seconds)
+        .build()
 
     suspend fun addLibManga(track: Track, userId: String): Track {
         return withIOContext {

@@ -8,12 +8,12 @@ import androidx.compose.ui.platform.LocalContext
 import cafe.adriel.voyager.core.model.rememberScreenModel
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
-import com.shinku.reader.presentation.browse.ExtensionFilterScreen
-import com.shinku.reader.presentation.util.Screen
-import kotlinx.coroutines.flow.collectLatest
-import com.shinku.reader.core.common.i18n.stringResource
 import com.shinku.reader.i18n.MR
+import com.shinku.reader.presentation.browse.ExtensionFilterScreen
 import com.shinku.reader.presentation.core.screens.LoadingScreen
+import com.shinku.reader.presentation.util.Screen
+import com.shinku.reader.util.system.toast
+import kotlinx.coroutines.flow.collectLatest
 
 class ExtensionFilterScreen : Screen() {
 
@@ -41,7 +41,7 @@ class ExtensionFilterScreen : Screen() {
             screenModel.events.collectLatest {
                 when (it) {
                     ExtensionFilterEvent.FailedFetchingLanguages -> {
-                        context.stringResource(MR.strings.internal_error)
+                        context.toast(MR.strings.internal_error)
                     }
                 }
             }

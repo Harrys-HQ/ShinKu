@@ -3,6 +3,7 @@ package com.shinku.reader.ui.library
 import com.shinku.reader.domain.library.model.LibraryManga
 import com.shinku.reader.domain.manga.model.IgnoredDuplicatePair
 import com.shinku.reader.domain.manga.model.Manga
+import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -134,5 +135,44 @@ class LibraryDuplicateScannerTest {
         )
         assertTrue(LibraryDuplicateScanner.findDuplicateGroups(restored, emptyMap(), ignored).isEmpty())
         assertEquals(1, LibraryDuplicateScanner.countIgnoredDuplicateGroups(restored, emptyMap(), ignored))
+    }
+
+    @Test
+    fun `single-pass scan and scanOffThread match legacy duplicate and ignored counts`() {
+        val visible1 = libManga(1L, 10L, "Solo Leveling", 180L)
+        val visible2 = libManga(2L, 20L, "solo leveling", 200L)
+        val ignored1 = libManga(3L, 10L, "Tower of God", 400L)
+        val ignored2 = libManga(4L, 20L, "tower of god", 350L)
+        val partial1 = libManga(5L, 10L, "Omniscient Reader", 220L)
+        val partial2 = libManga(6L, 20L, "omniscient reader", 210L)
+        val partial3 = libManga(7L, 30L, "Omniscient  Reader", 190L)
+        val grouped1 = libManga(8L, 10L, "Already Grouped", 50L)
+        val grouped2 = libManga(9L, 20L, "already grouped", 40L)
+
+        val entries = listOf(visible1, visible2, ignored1, ignored2, partial1, partial2, partial3, grouped1, grouped2)
+        val memberships = mapOf(
+            5L to 10L,
+            6L to 10L,
+            8L to 20L,
+            9L to 20L,
+        )
+        val ignoredPairs = setOf(
+            IgnoredDuplicatePair.key(
+                IgnoredDuplicatePair.identity(ignored1.manga),
+                IgnoredDuplicatePair.identity(ignored2.manga),
+            ),
+        )
+
+        val expectedGroups = LibraryDuplicateScanner.findDuplicateGroups(entries, memberships, ignoredPairs)
+        val expectedIgnored = LibraryDuplicateScanner.countIgnoredDuplicateGroups(entries, memberships, ignoredPairs)
+
+        val syncResult = LibraryDuplicateScanner.scan(entries, memberships, ignoredPairs)
+        val offThreadResult = runBlocking {
+            LibraryDuplicateScanner.scanOffThread(entries, memberships, ignoredPairs)
+        }
+
+        assertEquals(expectedGroups, syncResult.duplicateGroups)
+        assertEquals(expectedIgnored, syncResult.ignoredDuplicateCount)
+        assertEquals(syncResult, offThreadResult)
     }
 }

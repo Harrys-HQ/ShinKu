@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <changelog bulletedList="true">
+    <changelogversion versionName="2.8.8" changeDate="December 9, 2026">
+        <changelogtext>[b]Library duplicate scanning (#71)[/b]. Single-pass duplicate and ignored-group scan on background threads, without re-scanning on merge-group display edits.</changelogtext>
+        <changelogtext>[b]Trackers and extensions[/b]. Preserve tracker-side status updates after reading, support decimal ratings on Comick, add explicit Kitsu rate limiting, and show an error toast when extension languages fail to load.</changelogtext>
+        <changelogtext>[b]Backups[/b]. Include seconds in backup filenames so backups created within the same minute keep the standard format.</changelogtext>
+    </changelogversion>
     <changelogversion versionName="2.8.7" changeDate="December 8, 2026">
         <changelogtext>[b]Merge groups[/b]. Safe regrouping, preferred sources, custom group titles and covers, and duplicate ignore choices that survive re-adding an entry.</changelogtext>
         <changelogtext>[b]Fix with AI[/b]. Review and approve series details before sending. Cancel to return to Edit Info.</changelogtext>

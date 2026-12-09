@@ -4,6 +4,9 @@ import android.content.Context
 import android.net.Uri
 import com.hippo.unifile.UniFile
 import com.shinku.reader.BuildConfig
+import com.shinku.reader.core.common.i18n.stringResource
+import com.shinku.reader.core.common.util.system.logcat
+import com.shinku.reader.data.DatabaseHandler
 import com.shinku.reader.data.backup.BackupFileValidator
 import com.shinku.reader.data.backup.create.creators.CategoriesBackupCreator
 import com.shinku.reader.data.backup.create.creators.ExtensionRepoBackupCreator
@@ -19,20 +22,17 @@ import com.shinku.reader.data.backup.models.BackupPreference
 import com.shinku.reader.data.backup.models.BackupSavedSearch
 import com.shinku.reader.data.backup.models.BackupSource
 import com.shinku.reader.data.backup.models.BackupSourcePreferences
-import kotlinx.serialization.protobuf.ProtoBuf
-import logcat.LogPriority
-import okio.buffer
-import okio.gzip
-import okio.sink
-import com.shinku.reader.core.common.i18n.stringResource
-import com.shinku.reader.core.common.util.system.logcat
-import com.shinku.reader.data.DatabaseHandler
 import com.shinku.reader.domain.backup.service.BackupPreferences
 import com.shinku.reader.domain.manga.interactor.GetFavorites
 import com.shinku.reader.domain.manga.interactor.GetMergedManga
 import com.shinku.reader.domain.manga.model.Manga
 import com.shinku.reader.domain.manga.repository.MangaRepository
 import com.shinku.reader.i18n.MR
+import kotlinx.serialization.protobuf.ProtoBuf
+import logcat.LogPriority
+import okio.buffer
+import okio.gzip
+import okio.sink
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.io.FileOutputStream
@@ -179,10 +179,11 @@ class BackupCreator(
 
     companion object {
         private const val MAX_AUTO_BACKUPS: Int = 4
-        private val FILENAME_REGEX = """${BuildConfig.APPLICATION_ID}_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}.tachibk""".toRegex()
+        private val FILENAME_REGEX =
+            """${BuildConfig.APPLICATION_ID}_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}(-\d{2})?\.tachibk""".toRegex()
 
         fun getFilename(): String {
-            val date = SimpleDateFormat("yyyy-MM-dd_HH-mm", Locale.ENGLISH).format(Date())
+            val date = SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.ENGLISH).format(Date())
             return "${BuildConfig.APPLICATION_ID}_$date.tachibk"
         }
     }

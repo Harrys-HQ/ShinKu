@@ -5,6 +5,14 @@ import com.shinku.reader.domain.library.model.LibraryManga
 import com.shinku.reader.domain.manga.model.IgnoredDuplicatePair
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+@Immutable
+data class DuplicateScanResult(
+    val duplicateGroups: ImmutableList<DuplicateMangaGroup>,
+    val ignoredDuplicateCount: Int,
+)
 
 @Immutable
 data class DuplicateMangaGroup(
@@ -20,6 +28,41 @@ object LibraryDuplicateScanner {
 
     fun normalizeTitle(title: String): String {
         return title.trim().replace(multiWhitespaceRegex, " ").lowercase()
+    }
+
+    fun scan(
+        libraryManga: List<LibraryManga>,
+        memberships: Map<Long, Long>,
+        manualUnmergePairs: Set<String> = emptySet(),
+    ): DuplicateScanResult {
+        val candidates = scanCandidates(libraryManga, memberships)
+        if (manualUnmergePairs.isEmpty()) {
+            return DuplicateScanResult(
+                duplicateGroups = candidates.toImmutableList(),
+                ignoredDuplicateCount = 0,
+            )
+        }
+        val visible = mutableListOf<DuplicateMangaGroup>()
+        var ignoredCount = 0
+        for (group in candidates) {
+            if (isGroupFullyIgnored(group.entries, memberships, manualUnmergePairs)) {
+                ignoredCount++
+            } else {
+                visible.add(group)
+            }
+        }
+        return DuplicateScanResult(
+            duplicateGroups = visible.toImmutableList(),
+            ignoredDuplicateCount = ignoredCount,
+        )
+    }
+
+    suspend fun scanOffThread(
+        libraryManga: List<LibraryManga>,
+        memberships: Map<Long, Long>,
+        manualUnmergePairs: Set<String> = emptySet(),
+    ): DuplicateScanResult = withContext(Dispatchers.Default) {
+        scan(libraryManga, memberships, manualUnmergePairs)
     }
 
     fun findDuplicateGroups(

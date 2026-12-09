@@ -8,6 +8,7 @@ import com.shinku.reader.domain.chapter.interactor.UpdateChapter
 import com.shinku.reader.domain.chapter.model.toChapterUpdate
 import com.shinku.reader.domain.track.model.Track
 import com.shinku.reader.domain.track.model.toDbTrack
+import com.shinku.reader.domain.track.model.toDomainTrack
 import com.shinku.reader.domain.track.service.TrackPreferences
 import logcat.LogPriority
 import kotlin.math.max
@@ -44,16 +45,17 @@ class SyncChapterProgressWithTrack(
         // only take into account continuous reading
         val localLastRead = sortedChapters.takeWhile { it.read }.lastOrNull()?.chapterNumber ?: 0F
         val lastRead = max(remoteTrack.lastChapterRead, localLastRead.toDouble())
-        val updatedTrack = remoteTrack.copy(lastChapterRead = lastRead)
+        val updatedTrack = remoteTrack.copy(lastChapterRead = lastRead).toDbTrack()
 
         try {
             if (isEnhanced && lastRead > remoteTrack.lastChapterRead) {
-                tracker.update(updatedTrack.toDbTrack())
+                // Trackers apply changes such as the status to this track; some return a search result
+                tracker.update(updatedTrack)
             }
             if (chapterUpdates.isNotEmpty()) {
                 updateChapter.awaitAll(chapterUpdates)
             }
-            insertTrack.await(updatedTrack)
+            insertTrack.await(updatedTrack.toDomainTrack(idRequired = false)!!)
         } catch (e: Throwable) {
             logcat(LogPriority.WARN, e)
         }

@@ -1,5 +1,11 @@
 # ShinKu Changelog
 
+## 2.8.8 (2026-12-09)
+
+- **Library duplicate scanning (#71).** Single-pass duplicate and ignored-group scan on `Dispatchers.Default`, and merge-group display edits no longer re-trigger duplicate scanning.
+- **Trackers and extensions.** Preserve tracker-side status updates when saving progress after reading, support decimal ratings on Comick, add explicit Kitsu rate limiting (`8` permits / `15s`), and display an error toast when extension languages fail to load.
+- **Backups.** Include seconds in backup filenames (`yyyy-MM-dd_HH-mm-ss`) while keeping backward-compatible filename matching so backups made within the same minute follow the standard format.
+
 ## 2.8.7 (2026-12-08)
 
 - **Merge groups.** Repeated grouping and group merges are safe. The library respects source order, shows custom group titles and covers, and remembers ignored duplicate pairs when source entries are re-added.

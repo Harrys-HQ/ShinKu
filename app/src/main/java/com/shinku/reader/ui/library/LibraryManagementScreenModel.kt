@@ -42,49 +42,65 @@ class LibraryManagementScreenModel(
     private val mergeGroups: MergeGroupRepository = Injekt.get(),
 ) : StateScreenModel<LibraryManagementScreenModel.State>(State()) {
 
+    private data class BaseManagementSnapshot(
+        val scanResult: DuplicateScanResult,
+        val rawActiveGroups: List<Pair<Long, ImmutableList<LibraryManga>>>,
+        val unavailableSourceEntries: ImmutableList<LibraryManga>,
+    )
+
     init {
         screenModelScope.launchIO {
-            combine(
+            val baseFlow = combine(
                 getLibraryManga.subscribe(),
                 getMergeGroupMemberships.subscribe(),
                 shinkuPreferences.mangaManualUnmerges().changes(),
-                mergeGroups.subscribeDisplays(),
-            ) { libraryList, memberships, manualUnmerges, displays ->
+            ) { libraryList, memberships, manualUnmerges ->
                 val uniqueLibrary = libraryList.distinctBy { it.id }
                 val libraryById = uniqueLibrary.associateBy { it.id }
 
-                val duplicateGroups = LibraryDuplicateScanner
-                    .findDuplicateGroups(uniqueLibrary, memberships, manualUnmerges)
-                    .toImmutableList()
-                val ignoredDuplicateCount = LibraryDuplicateScanner
-                    .countIgnoredDuplicateGroups(uniqueLibrary, memberships, manualUnmerges)
+                val scanResult = LibraryDuplicateScanner
+                    .scanOffThread(uniqueLibrary, memberships, manualUnmerges)
 
-                val activeGroups = memberships.entries
+                val rawActiveGroups = memberships.entries
                     .groupBy({ it.value }, { it.key })
                     .mapNotNull { (groupId, memberIds) ->
                         val members = memberIds.mapNotNull { libraryById[it] }
                             .toImmutableList()
-                        if (members.size < 2) null else ActiveMergeGroupUi(groupId, members, displays[groupId])
+                        if (members.size < 2) null else groupId to members
                     }
-                    .sortedBy { it.title?.lowercase().orEmpty() }
-                    .toImmutableList()
 
                 val unavailableSourceEntries = uniqueLibrary
                     .filter { sourceManager.get(it.manga.source) == null }
                     .sortedBy { it.manga.title.lowercase() }
                     .toImmutableList()
 
-                Triple(
-                    Pair(duplicateGroups, ignoredDuplicateCount),
-                    activeGroups,
-                    unavailableSourceEntries,
+                BaseManagementSnapshot(
+                    scanResult = scanResult,
+                    rawActiveGroups = rawActiveGroups,
+                    unavailableSourceEntries = unavailableSourceEntries,
                 )
-            }.collectLatest { (dupPair, activeGroups, unavailable) ->
+            }
+
+            combine(
+                baseFlow,
+                mergeGroups.subscribeDisplays(),
+            ) { snapshot, displays ->
+                val activeGroups = snapshot.rawActiveGroups
+                    .map { (groupId, members) -> ActiveMergeGroupUi(groupId, members, displays[groupId]) }
+                    .sortedBy { it.title?.lowercase().orEmpty() }
+                    .toImmutableList()
+
+                Triple(
+                    snapshot.scanResult,
+                    activeGroups,
+                    snapshot.unavailableSourceEntries,
+                )
+            }.collectLatest { (scanResult, activeGroups, unavailable) ->
                 mutableState.update { current ->
                     current.copy(
                         isLoading = false,
-                        duplicateGroups = dupPair.first,
-                        ignoredDuplicateCount = dupPair.second,
+                        duplicateGroups = scanResult.duplicateGroups,
+                        ignoredDuplicateCount = scanResult.ignoredDuplicateCount,
                         activeMergeGroups = activeGroups,
                         unavailableSourceEntries = unavailable,
                     )
