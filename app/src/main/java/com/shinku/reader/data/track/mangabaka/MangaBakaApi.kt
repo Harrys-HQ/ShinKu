@@ -13,7 +13,6 @@ import com.shinku.reader.data.track.mangabaka.dto.MangaBakaUserProfile
 import com.shinku.reader.data.track.mangabaka.dto.MangaBakaUserProfileResponse
 import com.shinku.reader.data.track.model.TrackMangaMetadata
 import com.shinku.reader.data.track.model.TrackSearch
-import com.shinku.reader.domain.track.model.Track as DomainTrack
 import com.shinku.reader.util.OAuthStateStore
 import com.shinku.reader.util.PkceUtil
 import com.shinku.reader.util.lang.toLocalDate
@@ -38,6 +37,7 @@ import java.math.RoundingMode
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Locale
+import com.shinku.reader.domain.track.model.Track as DomainTrack
 
 class MangaBakaApi(
     private val trackerId: Long,
@@ -120,6 +120,7 @@ class MangaBakaApi(
 
                     track.apply {
                         status = userData.getStatus()
+                        total_chapters = additionalData.finalChapter
                         last_chapter_read = userData.progressChapter ?: 0.0
                         score = userData.rating?.toDouble() ?: 0.0
                         title = additionalData.chooseBestTitle()
@@ -205,6 +206,7 @@ class MangaBakaApi(
             }
             authors = item.authors.orEmpty()
             artists = item.artists.orEmpty()
+            total_chapters = item.finalChapter
         }
     }
 

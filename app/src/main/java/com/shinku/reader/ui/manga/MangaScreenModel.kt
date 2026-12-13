@@ -524,7 +524,8 @@ class MangaScreenModel(
                     showMergeWithAnother = smartSearched,
                     mergedData = mergedData,
                     meta = raiseMetadata(meta, source),
-                    pagePreviewsState = if (source.getMainSource() is PagePreviewSource) {
+                    previewsRowCount = uiPreferences.previewsRowCount().get(),
+                    pagePreviewsState = if (uiPreferences.previewsRowCount().get() > 0 && source.getMainSource() is PagePreviewSource) {
                         getPagePreviews(manga, source)
                         PagePreviewState.Loading
                     } else {
@@ -532,7 +533,6 @@ class MangaScreenModel(
                     },
                     alwaysShowReadingProgress =
                     readerPreferences.preserveReadingPosition().get() && manga.isEhBasedManga(),
-                    previewsRowCount = uiPreferences.previewsRowCount().get(),
                     showVibeButton = shinkuPreferences.isAiConfigured(),
                     backdropBlurEnabled = shinkuPreferences.backdropBlur().get(),
                     showRecapPrompt = showRecap,

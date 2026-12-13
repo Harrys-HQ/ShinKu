@@ -2,6 +2,7 @@ package com.shinku.reader.data.track.mangaupdates.dto
 
 import com.shinku.reader.data.database.models.Track
 import com.shinku.reader.data.track.mangaupdates.MangaUpdates.Companion.READING_LIST
+import com.shinku.reader.data.track.mangaupdates.MangaUpdates.Companion.WISH_LIST
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -17,6 +18,10 @@ data class MUListItem(
 fun MUListItem.copyTo(track: Track): Track {
     return track.apply {
         this.status = listId ?: READING_LIST
-        this.last_chapter_read = this@copyTo.status?.chapter?.toDouble() ?: 0.0
+        this.last_chapter_read = if (listId == WISH_LIST) {
+            0.0
+        } else {
+            this@copyTo.status?.chapter?.toDouble() ?: 0.0
+        }
     }
 }

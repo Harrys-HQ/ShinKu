@@ -5,10 +5,17 @@ import android.net.wifi.WifiManager
 import android.os.PowerManager
 import androidx.annotation.StringRes
 import androidx.core.net.toUri
+import com.shinku.reader.data.source.NoResultsException
+import com.shinku.reader.domain.library.model.LibraryManga
+import com.shinku.reader.domain.manga.interactor.GetLibraryManga
+import com.shinku.reader.domain.manga.interactor.NetworkToLocalManga
+import com.shinku.reader.domain.manga.model.Manga
+import com.shinku.reader.domain.manga.model.toDomainManga
 import com.shinku.reader.domain.manga.model.toSManga
+import com.shinku.reader.domain.source.service.SourceManager
 import com.shinku.reader.domain.source.service.SourcePreferences
-import eu.kanade.tachiyomi.source.CatalogueSource
-import eu.kanade.tachiyomi.source.model.SManga
+import com.shinku.reader.domain.track.interactor.GetTracks
+import com.shinku.reader.domain.track.model.Track
 import com.shinku.reader.exh.log.xLog
 import com.shinku.reader.exh.recs.sources.RecommendationPagingSource
 import com.shinku.reader.exh.recs.sources.TrackerRecommendationPagingSource
@@ -17,6 +24,8 @@ import com.shinku.reader.exh.util.ThrottleManager
 import com.shinku.reader.exh.util.createPartialWakeLock
 import com.shinku.reader.exh.util.createWifiLock
 import com.shinku.reader.exh.util.ignore
+import eu.kanade.tachiyomi.source.CatalogueSource
+import eu.kanade.tachiyomi.source.model.SManga
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -26,20 +35,12 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
-import com.shinku.reader.domain.manga.model.toDomainManga
-import com.shinku.reader.data.source.NoResultsException
-import com.shinku.reader.domain.library.model.LibraryManga
-import com.shinku.reader.domain.manga.interactor.GetLibraryManga
-import com.shinku.reader.domain.manga.interactor.NetworkToLocalManga
-import com.shinku.reader.domain.manga.model.Manga
-import com.shinku.reader.domain.source.service.SourceManager
-import com.shinku.reader.domain.track.interactor.GetTracks
-import com.shinku.reader.domain.track.model.Track
 import uy.kohesive.injekt.injectLazy
 import java.io.Serializable
 import java.util.Collections
 import kotlin.coroutines.coroutineContext
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 class RecommendationSearchHelper(val context: Context) {
@@ -87,9 +88,9 @@ class RecommendationSearchHelper(val context: Context) {
         try {
             // Take wake + wifi locks
             ignore { wakeLock?.release() }
-            wakeLock = ignore { context.createPartialWakeLock("tsy:RecommendationSearchWakelock") }
+            wakeLock = ignore { context.createPartialWakeLock("tsy:RecommendationSearchWakelock").apply { acquire(WAKE_LOCK_TIMEOUT) } }
             ignore { wifiLock?.release() }
-            wifiLock = ignore { context.createWifiLock("tsy:RecommendationSearchWifiLock") }
+            wifiLock = ignore { context.createWifiLock("tsy:RecommendationSearchWifiLock").apply { acquire() } }
 
             // Map of results grouped by recommendation source
             val resultsMap = Collections.synchronizedMap(mutableMapOf<String, SearchResults>())
@@ -217,6 +218,10 @@ class RecommendationSearchHelper(val context: Context) {
             // Fallback to smart search otherwise
             smartSearchEngine.smartSearch(libraryManga, manga.title) != null
         }
+    }
+
+    companion object {
+        private val WAKE_LOCK_TIMEOUT = 15.minutes.inWholeMilliseconds
     }
 }
 

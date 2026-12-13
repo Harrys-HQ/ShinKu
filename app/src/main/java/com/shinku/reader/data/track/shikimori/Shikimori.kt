@@ -1,17 +1,19 @@
 package com.shinku.reader.data.track.shikimori
 
-import dev.icerock.moko.resources.StringResource
 import com.shinku.reader.R
+import com.shinku.reader.core.common.util.system.logcat
 import com.shinku.reader.data.database.models.Track
 import com.shinku.reader.data.track.BaseTracker
 import com.shinku.reader.data.track.DeletableTracker
 import com.shinku.reader.data.track.model.TrackMangaMetadata
 import com.shinku.reader.data.track.model.TrackSearch
 import com.shinku.reader.data.track.shikimori.dto.SMOAuth
+import com.shinku.reader.i18n.MR
+import dev.icerock.moko.resources.StringResource
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.serialization.json.Json
-import com.shinku.reader.i18n.MR
+import logcat.LogPriority
 import uy.kohesive.injekt.injectLazy
 import com.shinku.reader.domain.track.model.Track as DomainTrack
 
@@ -132,6 +134,7 @@ class Shikimori(id: Long) : BaseTracker(id, "Shikimori"), DeletableTracker {
             val user = api.getCurrentUser()
             saveCredentials(user.toString(), oauth.accessToken)
         } catch (e: Throwable) {
+            logcat(LogPriority.ERROR, e) { "Failed to log in to Shikimori" }
             logout()
         }
     }

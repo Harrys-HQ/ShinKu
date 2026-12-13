@@ -2,6 +2,7 @@ package com.shinku.reader.data.track.myanimelist
 
 import android.net.Uri
 import androidx.core.net.toUri
+import com.shinku.reader.core.common.util.lang.withIOContext
 import com.shinku.reader.data.database.models.Track
 import com.shinku.reader.data.track.model.TrackMangaMetadata
 import com.shinku.reader.data.track.model.TrackSearch
@@ -13,13 +14,13 @@ import com.shinku.reader.data.track.myanimelist.dto.MALOAuth
 import com.shinku.reader.data.track.myanimelist.dto.MALSearchResult
 import com.shinku.reader.data.track.myanimelist.dto.MALUser
 import com.shinku.reader.data.track.myanimelist.dto.MALUserSearchResult
+import com.shinku.reader.util.OAuthStateStore
+import com.shinku.reader.util.PkceUtil
 import eu.kanade.tachiyomi.network.DELETE
 import eu.kanade.tachiyomi.network.GET
 import eu.kanade.tachiyomi.network.POST
 import eu.kanade.tachiyomi.network.awaitSuccess
 import eu.kanade.tachiyomi.network.parseAs
-import com.shinku.reader.util.OAuthStateStore
-import com.shinku.reader.util.PkceUtil
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.serialization.json.Json
@@ -28,7 +29,6 @@ import okhttp3.Headers
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody
-import com.shinku.reader.core.common.util.lang.withIOContext
 import uy.kohesive.injekt.injectLazy
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -114,7 +114,7 @@ class MyAnimeListApi(
                             summary = it.synopsis
                             total_chapters = it.numChapters
                             score = it.mean
-                            cover_url = it.covers?.large.orEmpty()
+                            cover_url = (it.covers?.large ?: it.covers?.medium).orEmpty()
                             tracking_url = "https://myanimelist.net/manga/$remote_id"
                             publishing_status = it.status.replace("_", " ")
                             publishing_type = it.mediaType.replace("_", " ")
@@ -213,7 +213,7 @@ class MyAnimeListApi(
                         TrackMangaMetadata(
                             remoteId = it.id,
                             title = it.title,
-                            thumbnailUrl = it.covers.large.ifEmpty { null } ?: it.covers.medium,
+                            thumbnailUrl = it.covers.large?.ifEmpty { null } ?: it.covers.medium,
                             description = it.synopsis,
                             authors = it.authors
                                 .filter { it.role == "Story" || it.role == "Story & Art" }

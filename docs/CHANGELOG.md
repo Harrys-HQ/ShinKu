@@ -1,5 +1,11 @@
 # ShinKu Changelog
 
+## 2.8.9 (2026-12-13)
+
+- **Networking and Cloudflare.** Harden Cloudflare bypass with `cf-mitigated` detection, per-host `ReentrantReadWriteLock`, isolated JS world, `onRenderProcessGone` handling, main-thread challenge/toast dispatch, case-insensitive WebView host matching, and `OkHttp 5.5.1` / `Conscrypt 2.9.0`.
+- **Trackers.** Fix Shikimori OAuth missing `created_at` and Kavita login crashes/logouts, show total chapters for completed/cancelled MangaBaka series, support MangaBaka's default list preference, stop counting chapter 1 as read on MangaUpdates wish-list entries, and fall back to MyAnimeList medium covers.
+- **Reliability and upstream fixes.** Fix `ArchiveInputStream` buffer-offset reads, ignore stale `PackageInstaller` sessions and abandon empty-action sessions, synchronize restore progress notifications, report explicit CBZ creation errors, preserve sources sharing a name and language in Global Search, keep the keyboard closed after touch searches, recycle `ImageUtil` bitmaps, report cover save errors, acquire SY favorites/recommendation wake locks, and skip fetching page previews when disabled.
+
 ## 2.8.8 (2026-12-09)
 
 - **Library duplicate scanning (#71).** Single-pass duplicate and ignored-group scan on `Dispatchers.Default`, and merge-group display edits no longer re-trigger duplicate scanning.

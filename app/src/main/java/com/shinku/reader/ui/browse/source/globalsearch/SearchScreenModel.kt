@@ -322,9 +322,7 @@ abstract class SearchScreenModel(
     private fun updateItems(items: PersistentMap<CatalogueSource, SearchItemResult>) {
         mutableState.update {
             it.copy(
-                items = items
-                    .toSortedMap(sortComparator(items))
-                    .toPersistentMap(),
+                items = items.sorted(),
             )
         }
     }
@@ -335,11 +333,16 @@ abstract class SearchScreenModel(
                 it[source] = result
             }
             currentState.copy(
-                items = newItems
-                    .toSortedMap(sortComparator(newItems))
-                    .toPersistentMap(),
+                items = newItems.sorted(),
             )
         }
+    }
+
+    private fun PersistentMap<CatalogueSource, SearchItemResult>.sorted(): PersistentMap<CatalogueSource, SearchItemResult> {
+        return toList()
+            .sortedWith(compareBy(sortComparator(this)) { it.first })
+            .toMap()
+            .toPersistentMap()
     }
 
     protected fun getSourceOrStub(sourceId: Long) = sourceManager.getOrStub(sourceId)

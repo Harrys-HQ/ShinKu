@@ -22,8 +22,8 @@ data class MALManga(
 
 @Serializable
 data class MALMangaCovers(
-    val large: String = "",
-    val medium: String,
+    val large: String? = null,
+    val medium: String? = null,
 )
 
 @Serializable

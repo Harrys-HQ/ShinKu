@@ -5,17 +5,17 @@ import android.graphics.BitmapFactory
 import androidx.core.app.NotificationCompat
 import com.hippo.unifile.UniFile
 import com.shinku.reader.R
+import com.shinku.reader.core.common.i18n.pluralStringResource
+import com.shinku.reader.core.common.i18n.stringResource
+import com.shinku.reader.core.common.storage.displayablePath
 import com.shinku.reader.core.security.SecurityPreferences
 import com.shinku.reader.data.notification.NotificationReceiver
 import com.shinku.reader.data.notification.Notifications
+import com.shinku.reader.i18n.MR
 import com.shinku.reader.util.storage.getUriCompat
 import com.shinku.reader.util.system.cancelNotification
 import com.shinku.reader.util.system.notificationBuilder
 import com.shinku.reader.util.system.notify
-import com.shinku.reader.core.common.i18n.pluralStringResource
-import com.shinku.reader.core.common.i18n.stringResource
-import com.shinku.reader.core.common.storage.displayablePath
-import com.shinku.reader.i18n.MR
 import uy.kohesive.injekt.injectLazy
 import java.io.File
 import java.util.concurrent.TimeUnit
@@ -87,6 +87,7 @@ class BackupNotifier(private val context: Context) {
         }
     }
 
+    @Synchronized
     fun showRestoreProgress(
         content: String = "",
         progress: Int = 0,

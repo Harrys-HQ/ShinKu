@@ -1,11 +1,12 @@
 package com.shinku.reader.domain.track.service
 
-import com.shinku.reader.domain.track.model.AutoTrackState
-import com.shinku.reader.data.track.Tracker
-import com.shinku.reader.data.track.anilist.Anilist
 import com.shinku.reader.core.common.preference.Preference
 import com.shinku.reader.core.common.preference.PreferenceStore
 import com.shinku.reader.core.common.preference.getEnum
+import com.shinku.reader.data.track.Tracker
+import com.shinku.reader.data.track.anilist.Anilist
+import com.shinku.reader.data.track.mangabaka.MangaBaka
+import com.shinku.reader.domain.track.model.AutoTrackState
 
 class TrackPreferences(
     private val preferenceStore: PreferenceStore,
@@ -36,7 +37,9 @@ class TrackPreferences(
 
     fun anilistScoreType() = preferenceStore.getString("anilist_score_type", Anilist.POINT_10)
 
-    fun mangabakaScoreType() = preferenceStore.getString("mangabaka_score_type", "STEP_1")
+    fun mangabakaDefaultStatus() = preferenceStore.getString("mangabaka_default_status", MangaBaka.PREF_PTR)
+
+    fun mangabakaScoreType() = preferenceStore.getString("mangabaka_score_type", MangaBaka.STEP_1)
 
     fun autoUpdateTrack() = preferenceStore.getBoolean("pref_auto_update_manga_sync_key", true)
 

@@ -44,7 +44,9 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -52,7 +54,6 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.collections.immutable.ImmutableList
 import com.shinku.reader.i18n.MR
 import com.shinku.reader.i18n.sy.SYMR
 import com.shinku.reader.presentation.core.i18n.stringResource
@@ -60,6 +61,7 @@ import com.shinku.reader.presentation.core.util.clearFocusOnSoftKeyboardHide
 import com.shinku.reader.presentation.core.util.runOnEnterKeyPressed
 import com.shinku.reader.presentation.core.util.secondaryItemAlpha
 import com.shinku.reader.presentation.core.util.showSoftKeyboard
+import kotlinx.collections.immutable.ImmutableList
 
 const val SEARCH_DEBOUNCE_MILLIS = 250L
 
@@ -294,13 +296,16 @@ fun SearchToolbar(
 
             val keyboardController = LocalSoftwareKeyboardController.current
             val focusManager = LocalFocusManager.current
+            val inputModeManager = LocalInputModeManager.current
 
             val searchAndClearFocus: () -> Unit = f@{
                 if (searchQuery.isBlank()) return@f
                 onSearch(searchQuery)
                 focusManager.clearFocus()
                 keyboardController?.hide()
-                focusManager.moveFocus(FocusDirection.Next)
+                if (inputModeManager.inputMode == InputMode.Keyboard) {
+                    focusManager.moveFocus(FocusDirection.Next)
+                }
             }
 
             BasicTextField(

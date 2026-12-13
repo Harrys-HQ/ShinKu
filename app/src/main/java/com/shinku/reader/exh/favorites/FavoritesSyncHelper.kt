@@ -3,11 +3,21 @@ package com.shinku.reader.exh.favorites
 import android.content.Context
 import android.net.wifi.WifiManager
 import android.os.PowerManager
+import com.shinku.reader.core.common.i18n.stringResource
+import com.shinku.reader.core.common.util.lang.withIOContext
+import com.shinku.reader.core.common.util.lang.withUIContext
+import com.shinku.reader.domain.category.interactor.CreateCategoryWithName
+import com.shinku.reader.domain.category.interactor.GetCategories
+import com.shinku.reader.domain.category.interactor.SetMangaCategories
+import com.shinku.reader.domain.category.interactor.UpdateCategory
+import com.shinku.reader.domain.category.model.Category
+import com.shinku.reader.domain.category.model.CategoryUpdate
+import com.shinku.reader.domain.manga.interactor.GetLibraryManga
+import com.shinku.reader.domain.manga.interactor.GetManga
 import com.shinku.reader.domain.manga.interactor.UpdateManga
-import eu.kanade.tachiyomi.network.POST
-import eu.kanade.tachiyomi.network.await
-import eu.kanade.tachiyomi.source.online.all.EHentai
-import com.shinku.reader.util.system.toast
+import com.shinku.reader.domain.manga.model.FavoriteEntry
+import com.shinku.reader.domain.manga.model.Manga
+import com.shinku.reader.domain.source.service.SourceManager
 import com.shinku.reader.exh.GalleryAddEvent
 import com.shinku.reader.exh.GalleryAdder
 import com.shinku.reader.exh.eh.EHentaiUpdateWorker
@@ -20,6 +30,11 @@ import com.shinku.reader.exh.util.ThrottleManager
 import com.shinku.reader.exh.util.createPartialWakeLock
 import com.shinku.reader.exh.util.createWifiLock
 import com.shinku.reader.exh.util.ignore
+import com.shinku.reader.i18n.sy.SYMR
+import com.shinku.reader.util.system.toast
+import eu.kanade.tachiyomi.network.POST
+import eu.kanade.tachiyomi.network.await
+import eu.kanade.tachiyomi.source.online.all.EHentai
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -27,24 +42,10 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import okhttp3.FormBody
 import okhttp3.Request
-import com.shinku.reader.core.common.i18n.stringResource
-import com.shinku.reader.core.common.util.lang.withIOContext
-import com.shinku.reader.core.common.util.lang.withUIContext
-import com.shinku.reader.domain.category.interactor.CreateCategoryWithName
-import com.shinku.reader.domain.category.interactor.GetCategories
-import com.shinku.reader.domain.category.interactor.SetMangaCategories
-import com.shinku.reader.domain.category.interactor.UpdateCategory
-import com.shinku.reader.domain.category.model.Category
-import com.shinku.reader.domain.category.model.CategoryUpdate
-import com.shinku.reader.domain.manga.interactor.GetLibraryManga
-import com.shinku.reader.domain.manga.interactor.GetManga
-import com.shinku.reader.domain.manga.model.FavoriteEntry
-import com.shinku.reader.domain.manga.model.Manga
-import com.shinku.reader.domain.source.service.SourceManager
-import com.shinku.reader.i18n.sy.SYMR
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import uy.kohesive.injekt.injectLazy
+import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.seconds
 
 // TODO only apply database changes after sync
@@ -129,9 +130,9 @@ class FavoritesSyncHelper(val context: Context) {
         try {
             // Take wake + wifi locks
             ignore { wakeLock?.release() }
-            wakeLock = ignore { context.createPartialWakeLock("teh:ExhFavoritesSyncWakelock") }
+            wakeLock = ignore { context.createPartialWakeLock("teh:ExhFavoritesSyncWakelock").apply { acquire(WAKE_LOCK_TIMEOUT) } }
             ignore { wifiLock?.release() }
-            wifiLock = ignore { context.createWifiLock("teh:ExhFavoritesSyncWifi") }
+            wifiLock = ignore { context.createWifiLock("teh:ExhFavoritesSyncWifi").apply { acquire() } }
 
             // Do not update galleries while syncing favorites
             EHentaiUpdateWorker.cancelBackground(context)
@@ -416,6 +417,7 @@ class FavoritesSyncHelper(val context: Context) {
 
     companion object {
         private val THROTTLE_WARN = 1.seconds
+        private val WAKE_LOCK_TIMEOUT = 1.days.inWholeMilliseconds
     }
 }
 

@@ -7,13 +7,13 @@ import com.shinku.reader.data.track.DeletableTracker
 import com.shinku.reader.data.track.mangabaka.dto.MangaBakaOAuth
 import com.shinku.reader.data.track.model.TrackMangaMetadata
 import com.shinku.reader.data.track.model.TrackSearch
-import com.shinku.reader.domain.track.model.Track as DomainTrack
 import com.shinku.reader.i18n.MR
 import dev.icerock.moko.resources.StringResource
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.serialization.json.Json
 import uy.kohesive.injekt.injectLazy
+import com.shinku.reader.domain.track.model.Track as DomainTrack
 
 class MangaBaka(id: Long) : BaseTracker(id, "MangaBaka"), DeletableTracker {
 
@@ -25,6 +25,7 @@ class MangaBaka(id: Long) : BaseTracker(id, "MangaBaka"), DeletableTracker {
     override val supportsReadingDates: Boolean = true
     override val supportsPrivateTracking: Boolean = true
 
+    private val defaultStatusPreference = trackPreferences.mangabakaDefaultStatus()
     private val scorePreference = trackPreferences.mangabakaScoreType()
 
     override fun getLogo(): Int = R.drawable.brand_mangabaka
@@ -94,7 +95,7 @@ class MangaBaka(id: Long) : BaseTracker(id, "MangaBaka"), DeletableTracker {
 
             update(track)
         } else {
-            track.status = if (hasReadChapters) READING else PLAN_TO_READ
+            track.status = if (hasReadChapters) READING else getDefaultStatus()
             track.score = 0.0
 
             api.addLibManga(track)
@@ -116,6 +117,7 @@ class MangaBaka(id: Long) : BaseTracker(id, "MangaBaka"), DeletableTracker {
         track.copyPersonalFrom(remoteTrack)
         track.remote_id = remoteTrack.remote_id
         track.title = remoteTrack.title
+        track.total_chapters = remoteTrack.total_chapters
         return track
     }
 
@@ -139,6 +141,7 @@ class MangaBaka(id: Long) : BaseTracker(id, "MangaBaka"), DeletableTracker {
                 else -> throw Exception("Unknown score step size ${currentUser.ratingSteps}")
             }
             scorePreference.set(scoreType)
+            storeDefaultStatus(currentUser.libraryDefaultStatus)
             val username = currentUser.nickname ?: currentUser.preferredUsername ?: currentUser.id
             saveCredentials(username, oauth.accessToken)
         } catch (_: Exception) {
@@ -157,6 +160,7 @@ class MangaBaka(id: Long) : BaseTracker(id, "MangaBaka"), DeletableTracker {
             else -> throw Exception("Unknown score step size ${currentUser.ratingSteps}")
         }
         scorePreference.set(scoreType)
+        storeDefaultStatus(currentUser.libraryDefaultStatus)
         val username = currentUser.nickname ?: currentUser.preferredUsername ?: currentUser.id
         saveCredentials(username, getPassword())
     }
@@ -185,6 +189,18 @@ class MangaBaka(id: Long) : BaseTracker(id, "MangaBaka"), DeletableTracker {
         api.deleteLibManga(track)
     }
 
+    private fun getDefaultStatus(): Long = when (defaultStatusPreference.get()) {
+        PREF_CONSIDERING -> CONSIDERING
+        PREF_PTR -> PLAN_TO_READ
+        else -> PLAN_TO_READ
+    }
+
+    private fun storeDefaultStatus(defaultStatus: String?) = when (defaultStatus?.lowercase()) {
+        PREF_PTR -> defaultStatusPreference.set(PREF_PTR)
+        PREF_CONSIDERING -> defaultStatusPreference.set(PREF_CONSIDERING)
+        else -> defaultStatusPreference.set(PREF_PTR)
+    }
+
     private fun getScoreRange(): IntProgression = when (scorePreference.get()) {
         STEP_1 -> STEP_1_SCORES
         STEP_5 -> STEP_5_SCORES
@@ -202,6 +218,9 @@ class MangaBaka(id: Long) : BaseTracker(id, "MangaBaka"), DeletableTracker {
         const val PLAN_TO_READ = 5L
         const val REREADING = 6L
         const val CONSIDERING = 7L
+
+        const val PREF_CONSIDERING = "considering"
+        const val PREF_PTR = "plan_to_read"
 
         const val STEP_1 = "STEP_1"
         const val STEP_5 = "STEP_5"
