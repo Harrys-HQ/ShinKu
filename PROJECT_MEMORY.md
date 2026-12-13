@@ -1,10 +1,16 @@
 # ShinKu project memory
 
-Last updated: 2026-12-09. Latest stable release: `2.8.8` (`158`). Baseline review commit: `19121ebce1`.
+Last updated: 2026-12-13. Latest stable release: `2.8.9` (`159`). Baseline review commit: `19121ebce1`.
 
 Published [`2.8.6-preview.1`](https://github.com/Harrys-HQ/ShinKu/releases/tag/v2.8.6-preview.1) (`152`) from `8021f27785`. GitHub Pages deployed, all five APK uploads were verified, and `2.8.5` remained stable at the time. The clean preview checkout passed 219 JVM tests with one existing skip. The x86_64 preview upgraded the published stable APK and launched on the isolated Android 15 emulator. Closed #45 and #50 after linking the release and posted remaining-work updates on #43, #44, #46, #47, #48, and #49. The separate interceptor and networking dependency changes stayed local.
 
 This is repository-backed memory for future sessions. Read this first, then inspect task-specific code and changes since the baseline. It reduces repeated discovery; it does not replace validation of current behavior. The first review sampled critical paths and repository screenshots, not every file or a running device.
+
+## Stable 2.8.9 published — December 13
+
+- Published [ShinKu 2.8.9](https://github.com/Harrys-HQ/ShinKu/releases/tag/v2.8.9) (`versionCode = 159`) from `670642c31ecfbfdb58ed12b6f2e6f4a971659a16` on `origin/main` with all five `devRelease` APKs uploaded and verified (`arm64-v8a`, `armeabi-v7a`, `universal`, `x86`, `x86_64`).
+- Bundled `6827c0aac5` (`CloudflareInterceptor` / `WebViewInterceptor` hardening + `OkHttp 5.5.1` / `Conscrypt 2.9.0`), `6081ee8363` (`ImageUtil` bitmap recycling, cover save error, `:data` formatting), and safe upstream fixes from `mihon/main` and `sy/master`: Shikimori OAuth `created_at` fallback, Kavita login fix, Cloudflare main-thread challenge/toast dispatch, case-insensitive WebView host match, `PackageInstaller` stale-session filtering, `ArchiveInputStream` buffer-offset fix, `BackupNotifier` `@Synchronized`, CBZ download error message, Global Search duplicate-name source preservation, `SearchToolbar` touch focus fix, MangaUpdates wish-list chapter fix, MyAnimeList medium cover fallback, MangaBaka total chapters + default list preference, SY favorites/recommendation wake lock acquisition, and skipping page previews when disabled.
+- Verified `compileDevReleaseKotlin`, `:app:testDevDebugUnitTest` / `:domain:testDebugUnitTest` / `:core:common:testDebugUnitTest`, ratcheted `spotlessCheck`, and `assembleDevRelease`. No open GitHub issues (`#43`, `#61`, `#68`, `#70`, `#72`) were closed.
 
 ## Stable 2.8.8 published — December 9
 
