@@ -1,6 +1,12 @@
 # ShinKu project memory
 
-Last updated: 2026-12-13. Latest stable release: `2.8.9` (`159`). Baseline review commit: `19121ebce1`.
+Last updated: 2026-12-15. Latest stable release: `2.8.9` (`159`). Latest preview release: `2.8.10-preview.1` (`160`). Baseline review commit: `19121ebce1`.
+
+## Preview 2.8.10-preview.1 published — December 15
+
+- Published [ShinKu 2.8.10-preview.1](https://github.com/Harrys-HQ/ShinKu/releases/tag/v2.8.10-preview.1) (`versionCode = 160`) as a GitHub pre-release from `2af707edeb` on `origin/main` with all five `devRelease` APKs uploaded and verified (`arm64-v8a`, `armeabi-v7a`, `universal`, `x86`, `x86_64`); stable remains `2.8.9` (`159`).
+- Shipped TachiyomiSY 1.13.2 `BackupCategory` compatibility (`@ProtoNumber(12001)`/`12002` + `BackupProtoStream.decodeCategory` legacy `601`/`602` fallback + `BackupMergedMangaReference.mergeUrl` default) (#76), `DuplicateTitles` token-normalized duplicate detection (#74), `syncOnAppStop` background/foreground WebDAV auto-sync with `pendingBackgroundSync` and safe non-404 error handling (#68), and `:data` `DatabaseAdapterTest` wired into CI (#70).
+- Verified `compileDevReleaseKotlin`, `:app:testDevDebugUnitTest` (21/21 targeted backup & sync tests), `:data:testDebugUnitTest`, `:domain:testDebugUnitTest`, ratcheted `spotlessCheck`, and `assembleDevRelease`. Closed #76, #74, and #70 with release links; commented on #68 (kept open for preview testing).
 
 Published [`2.8.6-preview.1`](https://github.com/Harrys-HQ/ShinKu/releases/tag/v2.8.6-preview.1) (`152`) from `8021f27785`. GitHub Pages deployed, all five APK uploads were verified, and `2.8.5` remained stable at the time. The clean preview checkout passed 219 JVM tests with one existing skip. The x86_64 preview upgraded the published stable APK and launched on the isolated Android 15 emulator. Closed #45 and #50 after linking the release and posted remaining-work updates on #43, #44, #46, #47, #48, and #49. The separate interceptor and networking dependency changes stayed local.
 
