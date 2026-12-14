@@ -30,14 +30,18 @@ class CategoryUpdateCadenceTest {
     fun `protobuf retains cadence and leaves worker timestamps local`() {
         val category = Category(15, "Weekly", 3, 0, CategoryUpdateCadence.WEEKLY, 12345)
         val format = ProtoBuf
-        val bytes = format.encodeToByteArray(BackupCategory.serializer(), backupCategoryMapper(category))
-        val restored = format.decodeFromByteArray(BackupCategory.serializer(), bytes).toCategory(20)
+        val encoded = backupCategoryMapper(category).apply { parentCategoryName = "Parent" }
+        val bytes = format.encodeToByteArray(BackupCategory.serializer(), encoded)
+        val decoded = format.decodeFromByteArray(BackupCategory.serializer(), bytes)
+        assertEquals("Parent", decoded.parentCategoryName)
+        val restored = decoded.toCategory(20)
         assertEquals(category.copy(id = 20, lastScheduledCheck = 0), restored)
 
         val original = BackupCategory(name = "Legacy")
         val legacyBytes = format.encodeToByteArray(BackupCategory.serializer(), original)
         val legacy = format.decodeFromByteArray(BackupCategory.serializer(), legacyBytes)
         assertNull(legacy.updateCadence)
+        assertNull(legacy.parentCategoryName)
         assertEquals(CategoryUpdateCadence.GLOBAL, legacy.toCategory(21).updateCadence)
     }
 }

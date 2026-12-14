@@ -7,6 +7,7 @@ import com.shinku.reader.data.DatabaseHandler
 import com.shinku.reader.data.StringListColumnAdapter
 import com.shinku.reader.data.UpdateStrategyColumnAdapter
 import com.shinku.reader.domain.library.model.LibraryManga
+import com.shinku.reader.domain.manga.model.DuplicateTitles
 import com.shinku.reader.domain.manga.model.Manga
 import com.shinku.reader.domain.manga.model.MangaUpdate
 import com.shinku.reader.domain.manga.model.MangaWithChapterCount
@@ -78,9 +79,28 @@ class MangaRepositoryImpl(
         return handler.subscribeToList { mangasQueries.getFavoriteBySourceId(sourceId, MangaMapper::mapManga) }
     }
 
-    override suspend fun getDuplicateLibraryManga(id: Long, title: String): List<MangaWithChapterCount> {
-        return handler.awaitList {
-            mangasQueries.getDuplicateLibraryManga(id, title, MangaMapper::mapMangaWithChapterCount)
+    override suspend fun getDuplicateLibraryManga(
+        id: Long,
+        title: String,
+        author: String?,
+    ): List<MangaWithChapterCount> {
+        val targetKey = DuplicateTitles.keyOf(title, author)
+        if (targetKey.isEmpty) return emptyList()
+
+        val candidates = handler.awaitList { mangasQueries.getFavoriteTitleCandidates(id) }
+        val matchedIds = candidates.mapNotNull { candidate ->
+            if (DuplicateTitles.matches(targetKey, candidate.title, candidate.author)) {
+                candidate._id
+            } else {
+                null
+            }
+        }
+        if (matchedIds.isEmpty()) return emptyList()
+
+        return matchedIds.chunked(900).flatMap { chunk ->
+            handler.awaitList {
+                mangasQueries.getMangaWithChapterCountByIds(chunk, MangaMapper::mapMangaWithChapterCount)
+            }
         }
     }
 

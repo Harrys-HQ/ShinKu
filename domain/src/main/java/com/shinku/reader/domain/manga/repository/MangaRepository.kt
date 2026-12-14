@@ -1,10 +1,10 @@
 package com.shinku.reader.domain.manga.repository
 
-import kotlinx.coroutines.flow.Flow
 import com.shinku.reader.domain.library.model.LibraryManga
 import com.shinku.reader.domain.manga.model.Manga
 import com.shinku.reader.domain.manga.model.MangaUpdate
 import com.shinku.reader.domain.manga.model.MangaWithChapterCount
+import kotlinx.coroutines.flow.Flow
 
 interface MangaRepository {
 
@@ -28,7 +28,11 @@ interface MangaRepository {
 
     fun getFavoritesBySourceId(sourceId: Long): Flow<List<Manga>>
 
-    suspend fun getDuplicateLibraryManga(id: Long, title: String): List<MangaWithChapterCount>
+    suspend fun getDuplicateLibraryManga(
+        id: Long,
+        title: String,
+        author: String? = null,
+    ): List<MangaWithChapterCount>
 
     suspend fun getUpcomingManga(statuses: Set<Long>): Flow<List<Manga>>
 

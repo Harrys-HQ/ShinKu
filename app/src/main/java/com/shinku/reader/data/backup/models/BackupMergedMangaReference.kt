@@ -1,24 +1,27 @@
 package com.shinku.reader.data.backup.models
 
+import com.shinku.reader.domain.manga.model.MergedMangaReference
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.protobuf.ProtoNumber
-import com.shinku.reader.domain.manga.model.MergedMangaReference
 
 /*
 * SY merged manga backup class
  */
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 @SerialName("eu.kanade.tachiyomi.data.backup.models.BackupMergedMangaReference")
 data class BackupMergedMangaReference(
-    @ProtoNumber(1) var isInfoManga: Boolean,
-    @ProtoNumber(2) var getChapterUpdates: Boolean,
-    @ProtoNumber(3) var chapterSortMode: Int,
-    @ProtoNumber(4) var chapterPriority: Int,
-    @ProtoNumber(5) var downloadChapters: Boolean,
-    @ProtoNumber(6) var mergeUrl: String,
-    @ProtoNumber(7) var mangaUrl: String,
-    @ProtoNumber(8) var mangaSourceId: Long,
+    @EncodeDefault @ProtoNumber(1) var isInfoManga: Boolean = false,
+    @EncodeDefault @ProtoNumber(2) var getChapterUpdates: Boolean = false,
+    @EncodeDefault @ProtoNumber(3) var chapterSortMode: Int = 0,
+    @EncodeDefault @ProtoNumber(4) var chapterPriority: Int = 0,
+    @EncodeDefault @ProtoNumber(5) var downloadChapters: Boolean = false,
+    @EncodeDefault @ProtoNumber(6) var mergeUrl: String = "",
+    @EncodeDefault @ProtoNumber(7) var mangaUrl: String = "",
+    @EncodeDefault @ProtoNumber(8) var mangaSourceId: Long = 0,
 ) {
     fun getMergedMangaReference(): MergedMangaReference {
         return MergedMangaReference(

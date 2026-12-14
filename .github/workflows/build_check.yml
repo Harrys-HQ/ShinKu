@@ -32,7 +32,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v5
 
       - name: Build app and run unit tests
-        run: ./gradlew :app:assembleDevDebug :app:testDevDebugUnitTest :domain:testDebugUnitTest :core:common:testDebugUnitTest
+        run: ./gradlew :app:assembleDevDebug :app:testDevDebugUnitTest :data:testDebugUnitTest :domain:testDebugUnitTest :core:common:testDebugUnitTest
 
       - name: Upload APK
         uses: actions/upload-artifact@v6

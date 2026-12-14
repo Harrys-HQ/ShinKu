@@ -1,5 +1,12 @@
 # ShinKu Changelog
 
+## 2.8.10-preview.1 (2026-12-15)
+
+- **TachiyomiSY 1.13.2 backup compatibility (#76).** Moved ShinKu's `BackupCategory` fields to `@ProtoNumber(12001)`/`@ProtoNumber(12002)` to resolve the wire-type collision with SY 1.13.2 (`version`/`uid`/`lastModifiedAt`), added backward-compatible decoding for ShinKu 2.8.6–2.8.9 backups, and added defaults on `BackupMergedMangaReference.mergeUrl`.
+- **Library duplicate detection (#74).** Replaced SQL substring matching in `GetDuplicateLibraryManga` with `DuplicateTitles` token-normalized title comparison, trailing volume handling, and author tie-breaking.
+- **Auto cross-device WebDAV sync (#68).** Added a **Sync on App Background** trigger (`syncOnAppStop`) with offline `pendingBackgroundSync` deferral and foreground catch-up, constrained background `SyncDataJob` to connected networks, fixed `WebDavSyncService` so non-404 errors never overwrite remote backups, and aligned `SyncManager` restore options with `SyncSettings`.
+- **Build and test reliability (#70).** Added `:data` unit tests (`DatabaseAdapterTest`) and wired `:data:testDebugUnitTest` into CI.
+
 ## 2.8.9 (2026-12-13)
 
 - **Networking and Cloudflare.** Harden Cloudflare bypass with `cf-mitigated` detection, per-host `ReentrantReadWriteLock`, isolated JS world, `onRenderProcessGone` handling, main-thread challenge/toast dispatch, case-insensitive WebView host matching, and `OkHttp 5.5.1` / `Conscrypt 2.9.0`.

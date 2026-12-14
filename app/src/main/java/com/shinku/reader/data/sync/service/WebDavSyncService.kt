@@ -1,12 +1,12 @@
 package com.shinku.reader.data.sync.service
 
 import android.content.Context
-import com.shinku.reader.domain.sync.SyncPreferences
+import com.shinku.reader.core.common.util.system.logcat
 import com.shinku.reader.data.backup.models.Backup
+import com.shinku.reader.domain.sync.SyncPreferences
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.protobuf.ProtoBuf
 import logcat.LogPriority
-import com.shinku.reader.core.common.util.system.logcat
-import kotlinx.serialization.json.Json
 import okhttp3.Credentials
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -20,6 +20,11 @@ open class WebDavSyncService(
     syncPreferences: SyncPreferences,
     private val client: OkHttpClient = OkHttpClient(),
 ) : SyncService(context, json, syncPreferences) {
+
+    private sealed interface DownloadResult {
+        data class Found(val backup: Backup) : DownloadResult
+        data object NotFound : DownloadResult
+    }
 
     override suspend fun doSync(syncData: SyncData): Backup? {
         val url = syncPreferences.webdavUrl().get()
@@ -35,22 +40,24 @@ open class WebDavSyncService(
 
         return try {
             // 1. Download remote data
-            val remoteBackup = downloadRemoteData(fullUrl, auth)
+            when (val downloadResult = downloadRemoteData(fullUrl, auth)) {
+                is DownloadResult.Found -> {
+                    val remoteBackup = downloadResult.backup
+                    // 2. Merge local and remote
+                    val mergedSyncData = mergeSyncData(syncData, SyncData(deviceId = "", backup = remoteBackup))
+                    val mergedBackup = mergedSyncData.backup ?: syncData.backup
 
-            if (remoteBackup != null) {
-                // 2. Merge local and remote
-                val mergedSyncData = mergeSyncData(syncData, SyncData(deviceId = "", backup = remoteBackup))
-                val mergedBackup = mergedSyncData.backup ?: syncData.backup
-
-                // 3. Upload merged data if changed
-                if (mergedBackup != null && mergedBackup != remoteBackup) {
-                    uploadData(fullUrl, auth, mergedBackup)
+                    // 3. Upload merged data if changed
+                    if (mergedBackup != null && mergedBackup != remoteBackup) {
+                        uploadData(fullUrl, auth, mergedBackup)
+                    }
+                    mergedBackup
                 }
-                mergedBackup
-            } else {
-                // No remote data, upload local data
-                syncData.backup?.let { uploadData(fullUrl, auth, it) }
-                syncData.backup
+                DownloadResult.NotFound -> {
+                    // Confirmed 404: no remote file exists yet, upload local data
+                    syncData.backup?.let { uploadData(fullUrl, auth, it) }
+                    syncData.backup
+                }
             }
         } catch (e: Exception) {
             logcat(LogPriority.ERROR, e) { "WebDAV sync failed" }
@@ -58,28 +65,25 @@ open class WebDavSyncService(
         }
     }
 
-    private fun downloadRemoteData(url: String, auth: String): Backup? {
+    private fun downloadRemoteData(url: String, auth: String): DownloadResult {
         val request = Request.Builder()
             .url(url)
             .header("Authorization", auth)
             .get()
             .build()
 
-        return try {
-            client.newCall(request).execute().use { response ->
-                if (response.isSuccessful) {
-                    val byteArray = response.body?.bytes() ?: return null
-                    ProtoBuf.decodeFromByteArray(Backup.serializer(), byteArray)
-                } else if (response.code == 404) {
-                    logcat(LogPriority.DEBUG) { "Remote sync file not found (404)" }
-                    null
-                } else {
-                    throw IOException("Unexpected code $response")
+        client.newCall(request).execute().use { response ->
+            return when {
+                response.isSuccessful -> {
+                    val byteArray = response.body.bytes()
+                    DownloadResult.Found(ProtoBuf.decodeFromByteArray(Backup.serializer(), byteArray))
                 }
+                response.code == 404 -> {
+                    logcat(LogPriority.DEBUG) { "Remote sync file not found (404)" }
+                    DownloadResult.NotFound
+                }
+                else -> throw IOException("Unexpected code ${response.code}")
             }
-        } catch (e: Exception) {
-            logcat(LogPriority.ERROR, e) { "Failed to download WebDAV data" }
-            null
         }
     }
 

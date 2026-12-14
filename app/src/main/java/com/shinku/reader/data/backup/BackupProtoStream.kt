@@ -51,6 +51,11 @@ internal object BackupProtoStream {
     private const val WIRE_LENGTH_DELIMITED = 2
     private const val WIRE_32BIT = 5
 
+    // BackupCategory field numbers for legacy ShinKu 2.8.6-2.8.9 / SY 1.13.2 disambiguation
+    private const val FIELD_CATEGORY_LEGACY_CADENCE = 601
+    private const val FIELD_CATEGORY_LEGACY_PARENT_NAME = 602
+    private const val FIELD_CATEGORY_SY_LAST_MODIFIED = 603
+
     // Guard against corrupt varints attempting multi-gigabyte single-message allocations.
     private const val MAX_SINGLE_MESSAGE_BYTES = 64L * 1024L * 1024L
 
@@ -165,7 +170,7 @@ internal object BackupProtoStream {
                 }
                 fieldNumber == FIELD_BACKUP_CATEGORIES && wireType == WIRE_LENGTH_DELIMITED -> {
                     val bytes = readMessageBytes(source, unknownErrorMessage)
-                    categories.add(decodeMessage(parser, BackupCategory.serializer(), bytes, unknownErrorMessage))
+                    categories.add(decodeCategory(parser, bytes, unknownErrorMessage))
                 }
                 fieldNumber == FIELD_BACKUP_SOURCES && wireType == WIRE_LENGTH_DELIMITED -> {
                     val bytes = readMessageBytes(source, unknownErrorMessage)
@@ -323,6 +328,62 @@ internal object BackupProtoStream {
             throw IOException("Truncated BackupTracking message in backup")
         }
         return syncId
+    }
+
+    internal fun decodeCategory(
+        parser: ProtoBuf,
+        bytes: ByteArray,
+        unknownErrorMessage: String,
+    ): BackupCategory {
+        val category = decodeMessage(parser, BackupCategory.serializer(), bytes, unknownErrorMessage)
+        if (category.updateCadence != null && category.parentCategoryName != null) {
+            return category
+        }
+
+        // Legacy ShinKu 2.8.6-2.8.9 backups wrote updateCadence at 601 (varint) and
+        // parentCategoryName at 602 (length-delimited string), which collide with SY's
+        // version (601, varint), uid (602, varint), and lastModifiedAt (603, varint).
+        var legacyCadence: Long? = null
+        var legacyParentName: String? = null
+        var isSyCategory = false
+        val buffer = okio.Buffer().write(bytes)
+        try {
+            while (!buffer.exhausted()) {
+                val tag = buffer.readVarint64()
+                val fieldNumber = (tag ushr 3).toInt()
+                val wireType = (tag and 0x07L).toInt()
+                when {
+                    fieldNumber == FIELD_CATEGORY_LEGACY_CADENCE && wireType == WIRE_VARINT -> {
+                        legacyCadence = buffer.readVarint64()
+                    }
+                    fieldNumber == FIELD_CATEGORY_LEGACY_PARENT_NAME && wireType == WIRE_LENGTH_DELIMITED -> {
+                        val len = readBoundedLength(buffer, unknownErrorMessage)
+                        legacyParentName = buffer.readUtf8(len)
+                    }
+                    fieldNumber == FIELD_CATEGORY_LEGACY_PARENT_NAME && wireType == WIRE_VARINT -> {
+                        isSyCategory = true
+                        buffer.readVarint64()
+                    }
+                    fieldNumber == FIELD_CATEGORY_SY_LAST_MODIFIED -> {
+                        isSyCategory = true
+                        buffer.skipProtobufField(wireType)
+                    }
+                    else -> buffer.skipProtobufField(wireType)
+                }
+            }
+        } catch (e: EOFException) {
+            throw IOException(unknownErrorMessage, e)
+        }
+
+        if (!isSyCategory && legacyParentName != null) {
+            if (category.parentCategoryName == null) {
+                category.parentCategoryName = legacyParentName
+            }
+            if (category.updateCadence == null && legacyCadence != null) {
+                category.updateCadence = legacyCadence
+            }
+        }
+        return category
     }
 
     private fun <T> decodeMessage(

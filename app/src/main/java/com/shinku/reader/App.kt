@@ -31,15 +31,18 @@ import com.elvishew.xlog.printer.AndroidPrinter
 import com.elvishew.xlog.printer.Printer
 import com.elvishew.xlog.printer.file.backup.NeverBackupStrategy
 import com.elvishew.xlog.printer.file.naming.DateFileNameGenerator
-import com.shinku.reader.domain.DomainModule
-import com.shinku.reader.domain.SYDomainModule
-import com.shinku.reader.domain.base.BasePreferences
-import com.shinku.reader.domain.sync.SyncPreferences
-import com.shinku.reader.domain.ui.UiPreferences
-import com.shinku.reader.domain.ui.model.setAppCompatDelegateThemeMode
+import com.shinku.reader.core.common.i18n.stringResource
+import com.shinku.reader.core.common.preference.Preference
+import com.shinku.reader.core.common.preference.PreferenceStore
+import com.shinku.reader.core.common.util.system.ImageUtil
+import com.shinku.reader.core.common.util.system.logcat
+import com.shinku.reader.core.firebase.FirebaseConfig
+import com.shinku.reader.core.migration.Migrator
+import com.shinku.reader.core.migration.migrations.migrations
 import com.shinku.reader.core.security.PrivacyPreferences
 import com.shinku.reader.crash.CrashActivity
 import com.shinku.reader.crash.GlobalExceptionHandler
+import com.shinku.reader.data.ai.MangaEmbeddingJob
 import com.shinku.reader.data.coil.BufferedSourceFetcher
 import com.shinku.reader.data.coil.MangaCoverFetcher
 import com.shinku.reader.data.coil.MangaCoverKeyer
@@ -47,19 +50,31 @@ import com.shinku.reader.data.coil.MangaKeyer
 import com.shinku.reader.data.coil.PagePreviewFetcher
 import com.shinku.reader.data.coil.PagePreviewKeyer
 import com.shinku.reader.data.coil.TachiyomiImageDecoder
+import com.shinku.reader.data.database.DatabaseMaintenanceWorker
+import com.shinku.reader.data.library.RepoHealthScanJob
 import com.shinku.reader.data.notification.Notifications
 import com.shinku.reader.data.sync.SyncDataJob
-import com.shinku.reader.data.library.RepoHealthScanJob
-import com.shinku.reader.data.ai.MangaEmbeddingJob
-import com.shinku.reader.data.database.DatabaseMaintenanceWorker
 import com.shinku.reader.di.AppModule
 import com.shinku.reader.di.InjektKoinBridge
 import com.shinku.reader.di.PreferenceModule
 import com.shinku.reader.di.SYPreferenceModule
 import com.shinku.reader.di.importModule
 import com.shinku.reader.di.initExpensiveComponents
-import eu.kanade.tachiyomi.network.NetworkHelper
-import eu.kanade.tachiyomi.network.NetworkPreferences
+import com.shinku.reader.domain.DomainModule
+import com.shinku.reader.domain.SYDomainModule
+import com.shinku.reader.domain.base.BasePreferences
+import com.shinku.reader.domain.storage.service.StorageManager
+import com.shinku.reader.domain.sync.SyncPreferences
+import com.shinku.reader.domain.ui.UiPreferences
+import com.shinku.reader.domain.ui.model.setAppCompatDelegateThemeMode
+import com.shinku.reader.exh.log.CrashlyticsPrinter
+import com.shinku.reader.exh.log.EHLogLevel
+import com.shinku.reader.exh.log.EnhancedFilePrinter
+import com.shinku.reader.exh.log.XLogLogcatLogger
+import com.shinku.reader.exh.log.xLogD
+import com.shinku.reader.exh.syDebugVersion
+import com.shinku.reader.i18n.MR
+import com.shinku.reader.presentation.widget.WidgetManager
 import com.shinku.reader.ui.base.delegate.SecureActivityDelegate
 import com.shinku.reader.util.system.DeviceUtil
 import com.shinku.reader.util.system.GLUtil
@@ -67,30 +82,15 @@ import com.shinku.reader.util.system.WebViewUtil
 import com.shinku.reader.util.system.animatorDurationScale
 import com.shinku.reader.util.system.cancelNotification
 import com.shinku.reader.util.system.notify
-import com.shinku.reader.exh.log.CrashlyticsPrinter
-import com.shinku.reader.exh.log.EHLogLevel
-import com.shinku.reader.exh.log.EnhancedFilePrinter
-import com.shinku.reader.exh.log.XLogLogcatLogger
-import com.shinku.reader.exh.log.xLogD
-import com.shinku.reader.exh.syDebugVersion
+import eu.kanade.tachiyomi.network.NetworkHelper
+import eu.kanade.tachiyomi.network.NetworkPreferences
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import logcat.LogPriority
 import logcat.LogcatLogger
-import com.shinku.reader.core.firebase.FirebaseConfig
-import com.shinku.reader.core.migration.Migrator
-import com.shinku.reader.core.migration.migrations.migrations
 import org.conscrypt.Conscrypt
-import com.shinku.reader.core.common.i18n.stringResource
-import com.shinku.reader.core.common.preference.Preference
-import com.shinku.reader.core.common.preference.PreferenceStore
-import com.shinku.reader.core.common.util.system.ImageUtil
-import com.shinku.reader.core.common.util.system.logcat
-import com.shinku.reader.domain.storage.service.StorageManager
-import com.shinku.reader.i18n.MR
-import com.shinku.reader.presentation.widget.WidgetManager
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import uy.kohesive.injekt.injectLazy
@@ -284,13 +284,20 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
 
         val syncPreferences: SyncPreferences = Injekt.get()
         val syncTriggerOpt = syncPreferences.getSyncTriggerOptions()
-        if (syncPreferences.isSyncEnabled() && syncTriggerOpt.syncOnAppResume) {
+        if (syncPreferences.isSyncEnabled() && (syncTriggerOpt.syncOnAppResume || syncPreferences.pendingBackgroundSync().get())) {
             SyncDataJob.startNow(this@App)
         }
     }
 
     override fun onStop(owner: LifecycleOwner) {
         SecureActivityDelegate.onApplicationStopped()
+
+        val syncPreferences: SyncPreferences = Injekt.get()
+        val syncTriggerOpt = syncPreferences.getSyncTriggerOptions()
+        if (syncPreferences.isSyncEnabled() && syncTriggerOpt.syncOnAppStop) {
+            syncPreferences.pendingBackgroundSync().set(true)
+            SyncDataJob.startNow(this@App)
+        }
     }
 
     override fun getPackageName(): String {

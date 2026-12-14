@@ -1,10 +1,10 @@
 package com.shinku.reader.data.backup.models
 
+import com.shinku.reader.domain.category.model.Category
+import com.shinku.reader.domain.category.model.CategoryUpdateCadence
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.protobuf.ProtoNumber
-import com.shinku.reader.domain.category.model.Category
-import com.shinku.reader.domain.category.model.CategoryUpdateCadence
 
 @Serializable
 @SerialName("eu.kanade.tachiyomi.data.backup.models.BackupCategory")
@@ -16,8 +16,10 @@ class BackupCategory(
     @ProtoNumber(100) var flags: Long = 0,
     // SY specific values
     /*@ProtoNumber(600) var mangaOrder: List<Long> = emptyList(),*/
-    @ProtoNumber(601) var updateCadence: Long? = null,
-    @ProtoNumber(602) var parentCategoryName: String? = null,
+    // SY reserves 601..603 for version, uid, and lastModifiedAt; legacy ShinKu 2.8.6-2.8.9
+    // backups that wrote 601/602 are handled in BackupProtoStream.decodeCategory.
+    @ProtoNumber(12001) var updateCadence: Long? = null,
+    @ProtoNumber(12002) var parentCategoryName: String? = null,
 ) {
     fun toCategory(id: Long) = Category(
         id = id,

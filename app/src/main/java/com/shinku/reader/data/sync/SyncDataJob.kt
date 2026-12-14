@@ -3,24 +3,26 @@ package com.shinku.reader.data.sync
 import android.content.Context
 import android.content.pm.ServiceInfo
 import android.os.Build
+import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
 import androidx.work.ForegroundInfo
+import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkInfo
 import androidx.work.WorkQuery
 import androidx.work.WorkerParameters
-import com.shinku.reader.domain.sync.SyncPreferences
+import com.shinku.reader.core.common.util.system.logcat
 import com.shinku.reader.data.notification.Notifications
+import com.shinku.reader.domain.sync.SyncPreferences
 import com.shinku.reader.util.system.cancelNotification
 import com.shinku.reader.util.system.isOnline
 import com.shinku.reader.util.system.isRunning
 import com.shinku.reader.util.system.setForegroundSafely
 import com.shinku.reader.util.system.workManager
 import logcat.LogPriority
-import com.shinku.reader.core.common.util.system.logcat
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.util.concurrent.TimeUnit
@@ -107,6 +109,15 @@ class SyncDataJob(private val context: Context, workerParams: WorkerParameters) 
             val request = OneTimeWorkRequestBuilder<SyncDataJob>()
                 .addTag(TAG_JOB)
                 .addTag(tag)
+                .apply {
+                    if (!manual) {
+                        setConstraints(
+                            Constraints.Builder()
+                                .setRequiredNetworkType(NetworkType.CONNECTED)
+                                .build(),
+                        )
+                    }
+                }
                 .build()
             context.workManager.enqueueUniqueWork(tag, ExistingWorkPolicy.KEEP, request)
         }

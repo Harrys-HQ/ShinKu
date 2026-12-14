@@ -1,26 +1,29 @@
 package com.shinku.reader.data.sync.models
 
+import com.shinku.reader.i18n.sy.SYMR
 import dev.icerock.moko.resources.StringResource
 import kotlinx.collections.immutable.persistentListOf
-import com.shinku.reader.i18n.sy.SYMR
 
 data class SyncTriggerOptions(
     val syncOnChapterRead: Boolean = false,
     val syncOnChapterOpen: Boolean = false,
     val syncOnAppStart: Boolean = false,
     val syncOnAppResume: Boolean = false,
+    val syncOnAppStop: Boolean = false,
 ) {
     fun asBooleanArray() = booleanArrayOf(
         syncOnChapterRead,
         syncOnChapterOpen,
         syncOnAppStart,
         syncOnAppResume,
+        syncOnAppStop,
     )
 
     fun anyEnabled() = syncOnChapterRead ||
         syncOnChapterOpen ||
         syncOnAppStart ||
-        syncOnAppResume
+        syncOnAppResume ||
+        syncOnAppStop
 
     companion object {
         val mainOptions = persistentListOf(
@@ -44,6 +47,11 @@ data class SyncTriggerOptions(
                 getter = SyncTriggerOptions::syncOnAppResume,
                 setter = { options, enabled -> options.copy(syncOnAppResume = enabled) },
             ),
+            Entry(
+                label = SYMR.strings.sync_on_app_stop,
+                getter = SyncTriggerOptions::syncOnAppStop,
+                setter = { options, enabled -> options.copy(syncOnAppStop = enabled) },
+            ),
         )
 
         fun fromBooleanArray(array: BooleanArray) = SyncTriggerOptions(
@@ -51,6 +59,7 @@ data class SyncTriggerOptions(
             syncOnChapterOpen = array[1],
             syncOnAppStart = array[2],
             syncOnAppResume = array[3],
+            syncOnAppStop = array.getOrElse(4) { false },
         )
     }
 

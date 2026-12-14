@@ -1,15 +1,17 @@
 package com.shinku.reader.domain.sync
 
-import com.shinku.reader.domain.sync.models.SyncSettings
-import com.shinku.reader.data.sync.models.SyncTriggerOptions
 import com.shinku.reader.core.common.preference.Preference
 import com.shinku.reader.core.common.preference.PreferenceStore
+import com.shinku.reader.data.sync.models.SyncTriggerOptions
+import com.shinku.reader.domain.sync.models.SyncSettings
 import java.util.UUID
 
 class SyncPreferences(
     private val preferenceStore: PreferenceStore,
 ) {
     fun lastSyncTimestamp() = preferenceStore.getLong(Preference.appStateKey("last_sync_timestamp"), 0L)
+
+    fun pendingBackgroundSync() = preferenceStore.getBoolean(Preference.appStateKey("pending_background_sync"), false)
 
     fun lastSyncEtag() = preferenceStore.getString("sync_etag", "")
 
@@ -97,6 +99,7 @@ class SyncPreferences(
             syncOnChapterOpen = preferenceStore.getBoolean("sync_on_chapter_open", true).get(),
             syncOnAppStart = preferenceStore.getBoolean("sync_on_app_start", false).get(),
             syncOnAppResume = preferenceStore.getBoolean("sync_on_app_resume", false).get(),
+            syncOnAppStop = preferenceStore.getBoolean("sync_on_app_stop", false).get(),
         )
     }
 
@@ -109,5 +112,7 @@ class SyncPreferences(
             .set(syncTriggerOptions.syncOnAppStart)
         preferenceStore.getBoolean("sync_on_app_resume", false)
             .set(syncTriggerOptions.syncOnAppResume)
+        preferenceStore.getBoolean("sync_on_app_stop", false)
+            .set(syncTriggerOptions.syncOnAppStop)
     }
 }

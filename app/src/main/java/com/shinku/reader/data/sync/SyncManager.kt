@@ -2,7 +2,9 @@ package com.shinku.reader.data.sync
 
 import android.content.Context
 import android.net.Uri
-import com.shinku.reader.domain.sync.SyncPreferences
+import com.shinku.reader.core.common.util.system.logcat
+import com.shinku.reader.data.Chapters
+import com.shinku.reader.data.DatabaseHandler
 import com.shinku.reader.data.backup.create.BackupCreator
 import com.shinku.reader.data.backup.create.BackupOptions
 import com.shinku.reader.data.backup.models.Backup
@@ -11,18 +13,17 @@ import com.shinku.reader.data.backup.models.BackupManga
 import com.shinku.reader.data.backup.restore.BackupRestoreJob
 import com.shinku.reader.data.backup.restore.RestoreOptions
 import com.shinku.reader.data.backup.restore.restorers.MangaRestorer
+import com.shinku.reader.data.manga.MangaMapper.mapManga
 import com.shinku.reader.data.sync.service.GoogleDriveSyncService
 import com.shinku.reader.data.sync.service.SyncData
+import com.shinku.reader.domain.category.interactor.GetCategories
+import com.shinku.reader.domain.manga.model.Manga
+import com.shinku.reader.domain.sync.SyncPreferences
+import com.shinku.reader.domain.sync.models.SyncSettings
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.protobuf.ProtoBuf
 import logcat.LogPriority
 import logcat.logcat
-import com.shinku.reader.core.common.util.system.logcat
-import com.shinku.reader.data.Chapters
-import com.shinku.reader.data.DatabaseHandler
-import com.shinku.reader.data.manga.MangaMapper.mapManga
-import com.shinku.reader.domain.category.interactor.GetCategories
-import com.shinku.reader.domain.manga.model.Manga
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.io.File
@@ -147,7 +148,7 @@ class SyncManager(
         if (remoteBackup === syncData.backup) {
             // nothing changed
             logcat(LogPriority.DEBUG) { "Skip restore due to remote was overwrite from local" }
-            syncPreferences.lastSyncTimestamp().set(Date().time)
+            markSyncCompleted()
             notifier.showSyncSuccess("Sync completed successfully")
             return
         }
@@ -161,7 +162,7 @@ class SyncManager(
         // Check if it's first sync based on lastSyncTimestamp
         if (syncPreferences.lastSyncTimestamp().get() == 0L && databaseManga.isNotEmpty()) {
             // It's first sync no need to restore data. (just update remote data)
-            syncPreferences.lastSyncTimestamp().set(Date().time)
+            markSyncCompleted()
             notifier.showSyncSuccess("Updated remote data successfully")
             return
         }
@@ -186,7 +187,7 @@ class SyncManager(
         // It's local sync no need to restore data. (just update remote data)
         if (filteredFavorites.isEmpty()) {
             // update the sync timestamp
-            syncPreferences.lastSyncTimestamp().set(Date().time)
+            markSyncCompleted()
             notifier.showSyncSuccess("Sync completed successfully")
             return
         }
@@ -198,24 +199,36 @@ class SyncManager(
                 context,
                 backupUri,
                 sync = true,
-                options = RestoreOptions(
-                    appSettings = true,
-                    sourceSettings = true,
-                    libraryEntries = true,
-                    extensionRepoSettings = true,
-                ),
+                options = toRestoreOptions(syncOptions),
             )
 
             // update the sync timestamp
-            syncPreferences.lastSyncTimestamp().set(Date().time)
+            markSyncCompleted()
         } else {
             logcat(LogPriority.ERROR) { "Failed to write sync data to file" }
         }
     }
 
-        private fun writeSyncDataToCache(context: Context, backup: Backup): Uri? {
-            val cacheFile = File(context.cacheDir, "shinku_sync_data.proto.gz")
-            return try {            cacheFile.outputStream().use { output ->
+    private fun markSyncCompleted() {
+        syncPreferences.lastSyncTimestamp().set(Date().time)
+        syncPreferences.pendingBackgroundSync().set(false)
+    }
+
+    companion object {
+        internal fun toRestoreOptions(syncOptions: SyncSettings): RestoreOptions = RestoreOptions(
+            libraryEntries = syncOptions.libraryEntries || syncOptions.chapters || syncOptions.history || syncOptions.tracking,
+            categories = syncOptions.categories,
+            appSettings = syncOptions.appSettings,
+            extensionRepoSettings = syncOptions.extensionRepoSettings,
+            sourceSettings = syncOptions.sourceSettings,
+            savedSearches = syncOptions.savedSearches,
+        )
+    }
+
+    private fun writeSyncDataToCache(context: Context, backup: Backup): Uri? {
+        val cacheFile = File(context.cacheDir, "shinku_sync_data.proto.gz")
+        return try {
+            cacheFile.outputStream().use { output ->
                 output.write(ProtoBuf.encodeToByteArray(Backup.serializer(), backup))
                 Uri.fromFile(cacheFile)
             }
@@ -371,17 +384,17 @@ class SyncManager(
 
     private suspend fun isProgressAhead(localManga: Manga, remoteManga: BackupManga): Boolean {
         val localChapters = handler.await { chaptersQueries.getChaptersByMangaId(localManga.id, 0).executeAsList() }
-        
+
         val localReadCount = localChapters.count { it.read }
         val remoteReadCount = remoteManga.chapters.count { it.read }
 
         if (remoteReadCount > localReadCount) return true
-        
+
         if (remoteReadCount == localReadCount) {
             // Check last page read of the last read chapter or current one
             val lastLocal = localChapters.filter { it.read }.maxByOrNull { it.chapter_number }
             val lastRemote = remoteManga.chapters.filter { it.read }.maxByOrNull { it.chapterNumber }
-            
+
             if (lastRemote != null && lastLocal != null) {
                 if (lastRemote.lastPageRead > lastLocal.last_page_read) return true
             }

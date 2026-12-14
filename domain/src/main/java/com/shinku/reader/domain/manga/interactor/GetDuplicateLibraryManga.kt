@@ -9,6 +9,10 @@ class GetDuplicateLibraryManga(
 ) {
 
     suspend operator fun invoke(manga: Manga): List<MangaWithChapterCount> {
-        return mangaRepository.getDuplicateLibraryManga(manga.id, manga.title.lowercase())
+        return mangaRepository.getDuplicateLibraryManga(
+            id = manga.id,
+            title = manga.title,
+            author = manga.author,
+        )
     }
 }

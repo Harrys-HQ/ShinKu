@@ -1,5 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <changelog bulletedList="true">
+    <changelogversion versionName="2.8.10-preview.1" changeDate="December 15, 2026">
+        <changelogtext>[b]TachiyomiSY 1.13.2 backup compatibility (#76)[/b]. Moved ShinKu category backup fields out of the SY-reserved range so SY 1.13.2 backups restore cleanly while keeping legacy ShinKu 2.8.6-2.8.9 category schedules and parent links working.</changelogtext>
+        <changelogtext>[b]Library duplicate detection (#74)[/b]. Replaced substring matching with token-normalized title comparison, volume-suffix handling, and author tie-breaking to eliminate false-positive merge suggestions.</changelogtext>
+        <changelogtext>[b]Auto cross-device WebDAV sync (#68)[/b]. Added a Sync on App Background trigger with offline deferral and foreground catch-up, prevented failed WebDAV downloads from overwriting remote backups, and respected selected sync categories on restore.</changelogtext>
+        <changelogtext>[b]Build and test reliability (#70)[/b]. Added :data module unit tests wired into CI alongside existing :app, :domain, and :core:common test suites.</changelogtext>
+    </changelogversion>
     <changelogversion versionName="2.8.9" changeDate="December 13, 2026">
         <changelogtext>[b]Networking and Cloudflare[/b]. Harden Cloudflare bypass with cf-mitigated detection, per-host read/write locking, isolated JS world, render-process recovery, main-thread challenge and toast handling, case-insensitive WebView host matching, and OkHttp 5.5.1 / Conscrypt 2.9.0.</changelogtext>
         <changelogtext>[b]Trackers[/b]. Fix Shikimori OAuth missing created_at and Kavita login failures, add MangaBaka total chapters and default list preference, stop counting chapter 1 as read on MangaUpdates wish-list entries, and fall back to medium covers on MyAnimeList.</changelogtext>

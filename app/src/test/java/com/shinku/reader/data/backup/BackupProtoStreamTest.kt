@@ -15,8 +15,8 @@ import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.protobuf.ProtoBuf
 import okio.Buffer
-import okio.gzip
 import okio.buffer
+import okio.gzip
 import org.junit.jupiter.api.Test
 import java.io.IOException
 
@@ -247,6 +247,140 @@ class BackupProtoStreamTest {
                 "heapAfterInspect=${heapAfterInspect / (1024 * 1024)} MiB, " +
                 "heapAfterStream=${heapAfterStream / (1024 * 1024)} MiB",
         )
+    }
+
+    @Test
+    fun `decodeMetadata decodes TachiyomiSY 1_13_2 categories with version uid and lastModifiedAt fields`() {
+        val baseCategory = protoBuf.encodeToByteArray(
+            BackupCategory.serializer(),
+            BackupCategory(name = "Action", order = 1, id = 5, flags = 3),
+        )
+        val syCategoryBytes = Buffer().apply {
+            write(baseCategory)
+            // SY BackupCategory fields: 601 = version (varint), 602 = uid (varint), 603 = lastModifiedAt (varint)
+            writeVarint(this, ((601 shl 3) or 0).toLong())
+            writeVarint(this, 7L)
+            writeVarint(this, ((602 shl 3) or 0).toLong())
+            writeVarint(this, 42L)
+            writeVarint(this, ((603 shl 3) or 0).toLong())
+            writeVarint(this, 1_700_000_000L)
+        }.readByteArray()
+
+        val backupBytes = Buffer().apply {
+            writeVarint(this, ((2 shl 3) or 2).toLong())
+            writeVarint(this, syCategoryBytes.size.toLong())
+            write(syCategoryBytes)
+        }
+
+        val metadata = BackupProtoStream.decodeMetadata(backupBytes, protoBuf, "unknown")
+        metadata.backupCategories.size shouldBe 1
+        val decoded = metadata.backupCategories.single()
+        decoded.name shouldBe "Action"
+        decoded.order shouldBe 1L
+        decoded.id shouldBe 5L
+        decoded.flags shouldBe 3L
+        decoded.updateCadence shouldBe null
+        decoded.parentCategoryName shouldBe null
+    }
+
+    @Test
+    fun `decodeMetadata decodes legacy ShinKu categories using fields 601 and 602`() {
+        fun legacyCategoryBytes(name: String, order: Long, cadence: Long, parentName: String): ByteArray {
+            val base = protoBuf.encodeToByteArray(
+                BackupCategory.serializer(),
+                BackupCategory(name = name, order = order),
+            )
+            val parentBytes = parentName.encodeToByteArray()
+            return Buffer().apply {
+                write(base)
+                writeVarint(this, ((601 shl 3) or 0).toLong())
+                writeVarint(this, cadence)
+                writeVarint(this, ((602 shl 3) or 2).toLong())
+                writeVarint(this, parentBytes.size.toLong())
+                write(parentBytes)
+            }.readByteArray()
+        }
+
+        val rootBytes = legacyCategoryBytes(name = "Root", order = 0, cadence = 2L, parentName = "")
+        val childBytes = legacyCategoryBytes(name = "Sub", order = 1, cadence = 1L, parentName = "Root")
+        val backupBytes = Buffer().apply {
+            for (catBytes in listOf(rootBytes, childBytes)) {
+                writeVarint(this, ((2 shl 3) or 2).toLong())
+                writeVarint(this, catBytes.size.toLong())
+                write(catBytes)
+            }
+        }
+
+        val metadata = BackupProtoStream.decodeMetadata(backupBytes, protoBuf, "unknown")
+        metadata.backupCategories.map { Triple(it.name, it.updateCadence, it.parentCategoryName) } shouldContainExactly
+            listOf(
+                Triple("Root", 2L, ""),
+                Triple("Sub", 1L, "Root"),
+            )
+    }
+
+    @Test
+    fun `decodeMetadata round-trips ShinKu BackupCategory fields 12001 and 12002`() {
+        val backup = Backup(
+            backupManga = emptyList(),
+            backupCategories = listOf(
+                BackupCategory(
+                    name = "Child",
+                    order = 2,
+                    updateCadence = 2L,
+                    parentCategoryName = "Parent",
+                ),
+            ),
+        )
+        val raw = protoBuf.encodeToByteArray(Backup.serializer(), backup)
+        val metadata = BackupProtoStream.decodeMetadata(Buffer().write(raw), protoBuf, "unknown")
+        val decoded = metadata.backupCategories.single()
+        decoded.name shouldBe "Child"
+        decoded.updateCadence shouldBe 2L
+        decoded.parentCategoryName shouldBe "Parent"
+    }
+
+    @Test
+    fun `forEachManga decodes BackupMergedMangaReference when mergeUrl field 6 is omitted`() = runTest {
+        val mergedEntryWithoutField6 = Buffer().apply {
+            // BackupMergedEntry / BackupMergedMangaReference without field 6 (mergeUrl)
+            writeVarint(this, ((2 shl 3) or 0).toLong())
+            writeVarint(this, 1L) // getChapterUpdates = true
+            writeVarint(this, ((4 shl 3) or 0).toLong())
+            writeVarint(this, 2L) // chapterPriority = 2
+            val mangaUrlBytes = "/merged/1".encodeToByteArray()
+            writeVarint(this, ((7 shl 3) or 2).toLong())
+            writeVarint(this, mangaUrlBytes.size.toLong())
+            write(mangaUrlBytes)
+            writeVarint(this, ((8 shl 3) or 0).toLong())
+            writeVarint(this, 999L) // mangaSourceId
+        }.readByteArray()
+
+        val baseManga = protoBuf.encodeToByteArray(
+            BackupManga.serializer(),
+            BackupManga(source = 1L, url = "/manga/merged", title = "Merged"),
+        )
+        val mangaBytes = Buffer().apply {
+            write(baseManga)
+            writeVarint(this, ((600 shl 3) or 2).toLong())
+            writeVarint(this, mergedEntryWithoutField6.size.toLong())
+            write(mergedEntryWithoutField6)
+        }.readByteArray()
+
+        val backupBytes = Buffer().apply {
+            writeVarint(this, ((1 shl 3) or 2).toLong())
+            writeVarint(this, mangaBytes.size.toLong())
+            write(mangaBytes)
+        }
+
+        val streamed = mutableListOf<BackupManga>()
+        BackupProtoStream.forEachManga(backupBytes, protoBuf, "unknown") { streamed.add(it) }
+        val ref = streamed.single().mergedMangaReferences.single()
+        ref.getChapterUpdates shouldBe true
+        ref.chapterPriority shouldBe 2
+        ref.mergeUrl shouldBe ""
+        ref.mangaUrl shouldBe "/merged/1"
+        ref.mangaSourceId shouldBe 999L
     }
 
     private fun writeUnknownFields(sink: Buffer, baseField: Int) {

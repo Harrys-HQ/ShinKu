@@ -119,21 +119,24 @@ FROM mangas
 WHERE favorite = 1
 AND source = :sourceId;
 
-getDuplicateLibraryManga:
+getFavoriteTitleCandidates:
+SELECT _id, title, author
+FROM mangas
+WHERE favorite = 1
+AND _id != :id;
+
+getMangaWithChapterCountByIds:
 WITH
-duplicates AS (
+selected AS (
     SELECT *
     FROM mangas
-    WHERE favorite = 1
-    AND _id != :id
-    AND trim(:title) != ''
-    AND lower(title) LIKE '%' || lower(:title) || '%'
+    WHERE _id IN :ids
 ),
 chapter_counts AS (
     SELECT
         M._id AS manga_id,
         count(*) AS chapter_count
-    FROM duplicates M
+    FROM selected M
     JOIN chapters C
     ON M._id = C.manga_id
     LEFT JOIN excluded_scanlators ES
@@ -145,7 +148,7 @@ chapter_counts AS (
 SELECT
     M.*,
     coalesce(CC.chapter_count, 0) AS chapter_count
-FROM duplicates M
+FROM selected M
 LEFT JOIN chapter_counts CC
 ON M._id = CC.manga_id;
 
