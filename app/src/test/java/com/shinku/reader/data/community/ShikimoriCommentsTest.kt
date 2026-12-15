@@ -186,4 +186,32 @@ class ShikimoriCommentsTest {
     fun `an empty list is information and decodes to an empty list`() {
         assertEquals(0, json.decodeFromString(ShikimoriComments.commentsSerializer, "[]").size)
     }
+
+    @Test
+    fun `postBody encodes is_offtopic as boolean and topicQuery uses variables`() {
+        val body = ShikimoriComments.postBody("30965", "hello", isOfftopic = true)
+        assertTrue(body.contains("\"is_offtopic\":true"), "is_offtopic must be a JSON boolean, not a string")
+
+        val query = ShikimoriComments.topicQuery("30965")
+        assertTrue(query.contains("\"variables\":{\"ids\":\"30965\"}"), "GraphQL query should pass ids via variables")
+    }
+
+    @Test
+    fun `parseTopicResponse distinguishes NotFound, GraphQlError, and malformed JSON`() {
+        assertEquals(
+            ShikimoriComments.TopicLookup.Found("10912"),
+            ShikimoriComments.parseTopicResponse("""{"data":{"mangas":[{"id":"1","topic":{"id":"10912"}}]}}"""),
+        )
+        assertEquals(
+            ShikimoriComments.TopicLookup.NotFound,
+            ShikimoriComments.parseTopicResponse("""{"data":{"mangas":[{"id":"1","topic":null}]}}"""),
+        )
+        assertEquals(
+            ShikimoriComments.TopicLookup.GraphQlError("boom"),
+            ShikimoriComments.parseTopicResponse("""{"errors":[{"message":"boom"}]}"""),
+        )
+        assertThrows(Exception::class.java) {
+            ShikimoriComments.parseTopicResponse("{not-json")
+        }
+    }
 }

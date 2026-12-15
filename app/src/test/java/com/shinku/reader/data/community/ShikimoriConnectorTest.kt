@@ -64,7 +64,11 @@ class ShikimoriConnectorTest {
     private fun connector(vararg answers: FakeNet.Answer): Pair<ShikimoriConnector, FakeNet> {
         val net = FakeNet(answers.toMutableList())
         val client = OkHttpClient.Builder().addInterceptor(net).build()
-        return ShikimoriConnector(client, Json { ignoreUnknownKeys = true }) to net
+        return ShikimoriConnector(
+            publicClient = client,
+            authClient = client,
+            json = Json { ignoreUnknownKeys = true },
+        ) to net
     }
 
     private val ids = mapOf("shikimori" to "30965")
@@ -187,6 +191,70 @@ class ShikimoriConnectorTest {
             assertThrows(CommunityFailure.Transport::class.java) {
                 runBlocking { c.fetch(1L, mapOf("shikimori" to "1")) }
             }
+        }
+    }
+
+    @Test
+    fun `fetch uses publicClient even when authClient is unauthenticated`() {
+        runBlocking {
+            val publicNet = FakeNet(mutableListOf(graphQlOk, listingOk))
+            val publicClient = OkHttpClient.Builder().addInterceptor(publicNet).build()
+            val authClient = OkHttpClient.Builder()
+                .addInterceptor(
+                    Interceptor { throw Exception("Not authenticated with Shikimori") },
+                )
+                .build()
+            val c = ShikimoriConnector(publicClient, authClient, Json { ignoreUnknownKeys = true })
+
+            val thread = c.fetch(1L, ids)
+            assertEquals(1, thread.size)
+            assertEquals(2, publicNet.calls.size)
+        }
+    }
+
+    @Test
+    fun `post uses authClient and maps ShikimoriInterceptor unauthenticated error`() {
+        runBlocking {
+            val publicClient = OkHttpClient.Builder()
+                .addInterceptor(FakeNet(mutableListOf(graphQlOk)))
+                .build()
+            val authClient = OkHttpClient.Builder()
+                .addInterceptor(
+                    Interceptor { throw Exception("Not authenticated with Shikimori") },
+                )
+                .build()
+            val c = ShikimoriConnector(publicClient, authClient, Json { ignoreUnknownKeys = true })
+
+            assertThrows(CommunityFailure.Unauthenticated::class.java) {
+                runBlocking { c.post(1L, ids, "hello") }
+            }
+        }
+    }
+
+    @Test
+    fun `fetch maps malformed GraphQL to Malformed, GraphQL errors to Transport, and skips blank bodies`() {
+        runBlocking {
+            val (malformedConnector, _) = connector(FakeNet.Answer(200, "{broken"))
+            assertThrows(CommunityFailure.Malformed::class.java) {
+                runBlocking { malformedConnector.fetch(1L, ids) }
+            }
+
+            val (errorConnector, _) = connector(FakeNet.Answer(200, """{"errors":[{"message":"rate limit"}]}"""))
+            assertThrows(CommunityFailure.Transport::class.java) {
+                runBlocking { errorConnector.fetch(1L, ids) }
+            }
+
+            val listingWithBlankBody = FakeNet.Answer(
+                200,
+                """[
+                    {"id":1,"commentable_id":10912,"body":null,"user":{"nickname":"a"}},
+                    {"id":2,"commentable_id":10912,"body":"   ","user":{"nickname":"b"}},
+                    {"id":3,"commentable_id":10912,"body":"valid","user":{"nickname":"c"}}
+                ]""",
+            )
+            val (c, _) = connector(graphQlOk, listingWithBlankBody)
+            val result = c.fetch(1L, ids)
+            assertEquals(listOf("valid"), result.map { it.body })
         }
     }
 }
