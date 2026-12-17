@@ -9,8 +9,9 @@ import com.shinku.reader.domain.sync.SyncPreferences
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.protobuf.ProtoBuf
 import logcat.LogPriority
-import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
+import java.io.InputStream
+import java.io.OutputStream
+import java.io.PushbackInputStream
 import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
 
@@ -70,15 +71,7 @@ class GoogleDriveSyncService(
     private fun readRemoteData(rootDir: UniFile): Backup? {
         val file = rootDir.findFile(SYNC_FILE_NAME) ?: return null
         return try {
-            val rawBytes = file.openInputStream().use { it.readBytes() }
-            if (rawBytes.isEmpty()) return null
-
-            val bytes = if (rawBytes.size >= 2 && rawBytes[0] == 0x1f.toByte() && rawBytes[1] == 0x8b.toByte()) {
-                GZIPInputStream(ByteArrayInputStream(rawBytes)).use { it.readBytes() }
-            } else {
-                rawBytes
-            }
-            ProtoBuf.decodeFromByteArray(Backup.serializer(), bytes)
+            file.openInputStream().use { decodeBackupStream(it) }
         } catch (e: Exception) {
             logcat(LogPriority.ERROR, e) { "Failed to decode remote Google Drive backup" }
             null
@@ -89,16 +82,10 @@ class GoogleDriveSyncService(
         val file = rootDir.findFile(SYNC_FILE_NAME) ?: rootDir.createFile(SYNC_FILE_NAME)
             ?: throw IllegalStateException("Failed to create $SYNC_FILE_NAME in Google Drive folder")
 
-        val rawBytes = ProtoBuf.encodeToByteArray(Backup.serializer(), backup)
-        val byteStream = ByteArrayOutputStream()
-        GZIPOutputStream(byteStream).use { it.write(rawBytes) }
-        val gzippedBytes = byteStream.toByteArray()
-
         file.openOutputStream().use { outputStream ->
-            outputStream.write(gzippedBytes)
-            outputStream.flush()
+            encodeBackupToStream(backup, outputStream)
         }
-        logcat(LogPriority.DEBUG) { "Saved sync data to Google Drive folder (${gzippedBytes.size} bytes)" }
+        logcat(LogPriority.DEBUG) { "Saved sync data to Google Drive folder" }
     }
 
     suspend fun deleteSyncData(): DeleteSyncDataStatus {
@@ -131,5 +118,28 @@ class GoogleDriveSyncService(
 
     companion object {
         const val SYNC_FILE_NAME = "sync_data.proto.gz"
+
+        internal fun decodeBackupStream(inputStream: InputStream): Backup? {
+            val pushback = PushbackInputStream(inputStream.buffered(), 2)
+            val header = ByteArray(2)
+            val read = pushback.read(header)
+            if (read <= 0) return null
+            pushback.unread(header, 0, read)
+
+            val stream: InputStream = if (read == 2 && header[0] == 0x1f.toByte() && header[1] == 0x8b.toByte()) {
+                GZIPInputStream(pushback)
+            } else {
+                pushback
+            }
+            val bytes = stream.use { it.readBytes() }
+            return if (bytes.isEmpty()) null else ProtoBuf.decodeFromByteArray(Backup.serializer(), bytes)
+        }
+
+        internal fun encodeBackupToStream(backup: Backup, outputStream: OutputStream) {
+            val rawBytes = ProtoBuf.encodeToByteArray(Backup.serializer(), backup)
+            GZIPOutputStream(outputStream.buffered()).use { gzipOut ->
+                gzipOut.write(rawBytes)
+            }
+        }
     }
 }

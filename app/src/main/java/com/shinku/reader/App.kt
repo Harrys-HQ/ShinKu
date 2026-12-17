@@ -262,19 +262,21 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
                 // SY <--
             }
 
+            val isLowRam = DeviceUtil.isLowRamDevice(this@App)
+
             memoryCache(
                 MemoryCache.Builder()
-                    .maxSizePercent(context, 0.4)
+                    .maxSizePercent(context, if (isLowRam) 0.25 else 0.4)
                     .build(),
             )
 
             crossfade((300 * this@App.animatorDurationScale).toInt())
-            allowRgb565(DeviceUtil.isLowRamDevice(this@App))
+            allowRgb565(isLowRam)
             if (networkPreferences.verboseLogging().get()) logger(DebugLogger())
 
             // Coil spawns a new thread for every image load by default
             fetcherCoroutineContext(Dispatchers.IO.limitedParallelism(32))
-            decoderCoroutineContext(Dispatchers.IO.limitedParallelism(12))
+            decoderCoroutineContext(Dispatchers.IO.limitedParallelism(if (isLowRam) 4 else 12))
         }
             .build()
     }

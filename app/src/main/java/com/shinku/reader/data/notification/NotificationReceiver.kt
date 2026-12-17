@@ -7,23 +7,15 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import androidx.core.net.toUri
+import com.shinku.reader.core.common.Constants
+import com.shinku.reader.core.common.util.lang.launchIO
+import com.shinku.reader.core.common.util.lang.withUIContext
 import com.shinku.reader.data.backup.restore.BackupRestoreJob
 import com.shinku.reader.data.download.DownloadManager
 import com.shinku.reader.data.library.LibraryUpdateJob
 import com.shinku.reader.data.library.RepoHealthScanJob
 import com.shinku.reader.data.sync.SyncDataJob
 import com.shinku.reader.data.updater.AppUpdateDownloadJob
-import com.shinku.reader.ui.main.MainActivity
-import com.shinku.reader.ui.reader.ReaderActivity
-import com.shinku.reader.util.system.cancelNotification
-import com.shinku.reader.util.system.getParcelableExtraCompat
-import com.shinku.reader.util.system.notificationManager
-import com.shinku.reader.util.system.toShareIntent
-import com.shinku.reader.util.system.toast
-import kotlinx.coroutines.DelicateCoroutinesApi
-import kotlinx.coroutines.runBlocking
-import com.shinku.reader.core.common.Constants
-import com.shinku.reader.core.common.util.lang.launchIO
 import com.shinku.reader.domain.chapter.interactor.GetChapter
 import com.shinku.reader.domain.chapter.interactor.UpdateChapter
 import com.shinku.reader.domain.chapter.model.Chapter
@@ -33,6 +25,14 @@ import com.shinku.reader.domain.manga.interactor.GetManga
 import com.shinku.reader.domain.manga.model.Manga
 import com.shinku.reader.domain.source.service.SourceManager
 import com.shinku.reader.i18n.MR
+import com.shinku.reader.ui.main.MainActivity
+import com.shinku.reader.ui.reader.ReaderActivity
+import com.shinku.reader.util.system.cancelNotification
+import com.shinku.reader.util.system.getParcelableExtraCompat
+import com.shinku.reader.util.system.notificationManager
+import com.shinku.reader.util.system.toShareIntent
+import com.shinku.reader.util.system.toast
+import kotlinx.coroutines.DelicateCoroutinesApi
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import uy.kohesive.injekt.injectLazy
@@ -157,15 +157,24 @@ class NotificationReceiver : BroadcastReceiver() {
      * @param chapterId id of chapter
      */
     private fun openChapter(context: Context, mangaId: Long, chapterId: Long) {
-        val manga = runBlocking { getManga.await(mangaId) }
-        val chapter = runBlocking { getChapter.await(chapterId) }
-        if (manga != null && chapter != null) {
-            val intent = ReaderActivity.newIntent(context, manga.id, chapter.id).apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        val pendingResult = goAsync()
+        launchIO {
+            try {
+                val manga = getManga.await(mangaId)
+                val chapter = getChapter.await(chapterId)
+                withUIContext {
+                    if (manga != null && chapter != null) {
+                        val intent = ReaderActivity.newIntent(context, manga.id, chapter.id).apply {
+                            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                        }
+                        context.startActivity(intent)
+                    } else {
+                        context.toast(MR.strings.chapter_error)
+                    }
+                }
+            } finally {
+                pendingResult.finish()
             }
-            context.startActivity(intent)
-        } else {
-            context.toast(MR.strings.chapter_error)
         }
     }
 

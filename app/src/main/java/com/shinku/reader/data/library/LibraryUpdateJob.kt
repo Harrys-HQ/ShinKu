@@ -23,17 +23,17 @@ import com.shinku.reader.core.common.i18n.stringResource
 import com.shinku.reader.core.common.preference.getAndSet
 import com.shinku.reader.core.common.util.lang.withIOContext
 import com.shinku.reader.core.common.util.system.logcat
+import com.shinku.reader.data.DatabaseHandler
 import com.shinku.reader.data.cache.CoverCache
 import com.shinku.reader.data.download.DownloadManager
 import com.shinku.reader.data.notification.Notifications
+import com.shinku.reader.data.notification.WebhookEvent
+import com.shinku.reader.data.notification.WebhookNotifications
 import com.shinku.reader.data.sync.SyncDataJob
 import com.shinku.reader.data.track.TrackStatus
 import com.shinku.reader.data.track.TrackerManager
-import com.shinku.reader.domain.category.model.Category
-import com.shinku.reader.data.notification.WebhookEvent
-import com.shinku.reader.data.notification.WebhookNotifications
 import com.shinku.reader.domain.category.interactor.GetCategories
-import com.shinku.reader.data.DatabaseHandler
+import com.shinku.reader.domain.category.model.Category
 import com.shinku.reader.domain.chapter.interactor.FilterChaptersForDownload
 import com.shinku.reader.domain.chapter.interactor.GetChaptersByMangaId
 import com.shinku.reader.domain.chapter.interactor.SyncChaptersWithSource
@@ -108,7 +108,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import logcat.LogPriority
@@ -637,12 +636,12 @@ class LibraryUpdateJob(private val context: Context, workerParams: WorkerParamet
         WebhookNotifications(context).notify(WebhookEvent.LIBRARY_UPDATE, count = newUpdates.sumOf { it.second.size })
     }
 
-    private fun downloadChapters(manga: Manga, chapters: List<Chapter>) {
+    private suspend fun downloadChapters(manga: Manga, chapters: List<Chapter>) {
         // We don't want to start downloading while the library is updating, because websites
         // may don't like it and they could ban the user.
         // SY -->
         if (manga.source == MERGED_SOURCE_ID) {
-            val downloadingManga = runBlocking { getMergedMangaForDownloading.await(manga.id) }
+            val downloadingManga = getMergedMangaForDownloading.await(manga.id)
                 .associateBy { it.id }
             chapters.groupBy { it.mangaId }
                 .forEach {
