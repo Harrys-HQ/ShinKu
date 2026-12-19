@@ -237,4 +237,23 @@ class FeedRequestsTest {
         }
         assertTrue(cancelled)
     }
+
+    @Test
+    fun `linkage errors report failure release permits and do not crash feed`() = runTest {
+        val limiter = FeedRequestLimiter(maxConcurrent = 1, maxConcurrentPerSource = 1, timeoutMillis = 500)
+        var failures = 0
+
+        val result = runCatchingCancellable {
+            limiter.requestWithFailureCallback(
+                sourceId = 1L,
+                onFailure = { failures++ },
+            ) {
+                throw AbstractMethodError("latestUpdatesRequest")
+            }
+        }
+
+        assertTrue(result.isFailure)
+        assertEquals(1, failures)
+        assertEquals("ok", limiter.request(1L) { "ok" })
+    }
 }

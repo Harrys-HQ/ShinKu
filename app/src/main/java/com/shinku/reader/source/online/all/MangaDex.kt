@@ -173,7 +173,13 @@ class MangaDex(delegate: HttpSource, val context: Context) :
 
     @Deprecated("Use the non-RxJava API instead", replaceWith = ReplaceWith("getLatestUpdates"))
     override fun fetchLatestUpdates(page: Int): Observable<MangasPage> {
-        val request = delegate.latestUpdatesRequest(page)
+        val request = try {
+            delegate.latestUpdatesRequest(page)
+        } catch (_: LinkageError) {
+            return delegate.fetchLatestUpdates(page)
+        } catch (_: UnsupportedOperationException) {
+            return delegate.fetchLatestUpdates(page)
+        }
         val url = request.url.newBuilder()
             .removeAllQueryParameters("includeFutureUpdates")
             .build()
@@ -185,13 +191,27 @@ class MangaDex(delegate: HttpSource, val context: Context) :
     }
 
     override suspend fun getLatestUpdates(page: Int): MangasPage {
-        val request = delegate.latestUpdatesRequest(page)
+        val request = try {
+            delegate.latestUpdatesRequest(page)
+        } catch (_: LinkageError) {
+            return delegate.getLatestUpdates(page)
+        } catch (_: UnsupportedOperationException) {
+            return delegate.getLatestUpdates(page)
+        }
         val url = request.url.newBuilder()
             .removeAllQueryParameters("includeFutureUpdates")
             .build()
 
         val response = client.newCall(request.newBuilder().url(url).build()).awaitSuccess()
-        return delegate.latestUpdatesParse(response)
+        return try {
+            delegate.latestUpdatesParse(response)
+        } catch (_: LinkageError) {
+            response.close()
+            delegate.getLatestUpdates(page)
+        } catch (_: UnsupportedOperationException) {
+            response.close()
+            delegate.getLatestUpdates(page)
+        }
     }
 
     override suspend fun getMangaDetails(manga: SManga): SManga {

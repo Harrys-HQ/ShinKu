@@ -53,6 +53,10 @@ internal suspend fun <T : Any> FeedRequestLimiter.requestWithFailureCallback(
         request(sourceId, block)
     } catch (e: CancellationException) {
         throw e
+    } catch (e: LinkageError) {
+        currentCoroutineContext().ensureActive()
+        onFailure()
+        throw e
     } catch (e: Exception) {
         currentCoroutineContext().ensureActive()
         onFailure()
@@ -96,6 +100,8 @@ internal inline fun <T> runCatchingCancellable(block: () -> T): Result<T> = try 
     Result.success(block())
 } catch (e: CancellationException) {
     throw e
+} catch (e: LinkageError) {
+    Result.failure(e)
 } catch (e: Exception) {
     Result.failure(e)
 }

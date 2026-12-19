@@ -31,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
@@ -127,16 +128,16 @@ private fun CommandToggleTile(
         MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
     }
 
+    val baseSurface = MaterialTheme.colorScheme.surfaceColorAtElevation(SanctuaryElevation.subtle)
     val activeBg = if (checked) {
-        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
+        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f).compositeOver(baseSurface)
     } else {
-        MaterialTheme.colorScheme.surfaceColorAtElevation(SanctuaryElevation.subtle)
+        baseSurface
     }
 
     Surface(
-        modifier = modifier
-            .clip(SanctuaryShapes.card)
-            .clickable { onCheckedChange(!checked) },
+        onClick = { onCheckedChange(!checked) },
+        modifier = modifier,
         shape = SanctuaryShapes.card,
         color = activeBg,
         border = BorderStroke(1.dp, activeBorder),
