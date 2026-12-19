@@ -1,5 +1,15 @@
 # ShinKu Changelog
 
+## 2.8.10 (2026-12-19)
+
+- **TachiyomiSY 1.13.2 backup compatibility (#76).** Moved ShinKu's `BackupCategory` fields to `@ProtoNumber(12001)`/`@ProtoNumber(12002)` to resolve the wire-type collision with SY 1.13.2 (`version`/`uid`/`lastModifiedAt`), added backward-compatible decoding for ShinKu 2.8.6–2.8.9 backups, and added defaults on `BackupMergedMangaReference.mergeUrl`.
+- **Library duplicate detection (#74).** Replaced SQL substring matching in `GetDuplicateLibraryManga` with `DuplicateTitles` token-normalized title comparison, trailing volume handling, and author tie-breaking.
+- **Auto cross-device WebDAV sync (#68).** Added a **Sync on App Background** trigger (`syncOnAppStop`) with offline `pendingBackgroundSync` deferral and foreground catch-up, constrained background `SyncDataJob` to connected networks, fixed `WebDavSyncService` so non-404 errors never overwrite remote backups, and aligned `SyncManager` restore options with `SyncSettings`.
+- **Performance and memory (#78).** Streamed Google Drive sync payloads, removed main-thread `runBlocking` calls from library updates and notification actions, and tuned Coil memory limits for low-RAM devices.
+- **UI and stability fixes (#79, #80).** Fixed the **Downloaded** toggle tile shadow bleed on More and guarded `MangaDex` delegated latest-updates calls and feed requests against `AbstractMethodError` crashes when switching to the Browse tab.
+- **Upstream reliability fixes.** Closed leaked OkHttp responses in cover/preview fetchers, MangaUpdates, MangaDex logout, and EHentai favorites sync; guarded EHentai favorites sync against expired cookies and matched accepted gallery roots; forwarded `MergedSource` cover requests through the entry source client; and fixed `SettingsDebugScreen` back navigation.
+- **Community groundwork and test reliability (#70, #73).** Added the Shikimori community comments data layer and wired `:data:testDebugUnitTest` into CI.
+
 ## 2.8.10-preview.1 (2026-12-15)
 
 - **TachiyomiSY 1.13.2 backup compatibility (#76).** Moved ShinKu's `BackupCategory` fields to `@ProtoNumber(12001)`/`@ProtoNumber(12002)` to resolve the wire-type collision with SY 1.13.2 (`version`/`uid`/`lastModifiedAt`), added backward-compatible decoding for ShinKu 2.8.6–2.8.9 backups, and added defaults on `BackupMergedMangaReference.mergeUrl`.
