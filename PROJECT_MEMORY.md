@@ -1,12 +1,6 @@
 # ShinKu project memory
 
-Last updated: 2026-12-19. Latest stable release: `2.8.10` (`161`). Latest preview release: `2.8.10-preview.1` (`160`). Baseline review commit: `19121ebce1`.
-
-## Stable 2.8.10 published — December 19
-
-- Published [ShinKu 2.8.10](https://github.com/Harrys-HQ/ShinKu/releases/tag/v2.8.10) (`versionCode = 161`) from `aaeae124c512298707665a07ed10638291707d97` on `origin/main` with all five `devRelease` APKs uploaded and verified (`arm64-v8a`, `armeabi-v7a`, `universal`, `x86`, `x86_64`).
-- Bundled everything from `2.8.10-preview.1` (#76 SY 1.13.2 backup compatibility, #74 `DuplicateTitles`, #68 WebDAV `syncOnAppStop`, #70 `:data` tests), PR #73 (`Shikimori` community comments data layer), `1168ec78ed` (streamed Google Drive sync, main-thread `runBlocking` removal, low-RAM Coil tuning), and `988273ef70` (safe `sy/master` fixes: OkHttp response closing, EHentai favorites sync cookie guard and accepted-gallery matching, `MergedSource` cover client forwarding, `SettingsDebugScreen` navigation).
-- Verified `compileDevReleaseKotlin`, `:app:testDevDebugUnitTest`, and `assembleDevRelease`. Open issues (`#61`, `#68`, `#72`, `#75`, `#78`, `#79`, `#80`) remain open.
+Last updated: 2026-12-15. Latest stable release: `2.8.9` (`159`). Latest preview release: `2.8.10-preview.1` (`160`). Baseline review commit: `19121ebce1`.
 
 ## Preview 2.8.10-preview.1 published — December 15
 
