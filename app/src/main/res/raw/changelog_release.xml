@@ -1,5 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <changelog bulletedList="true">
+    <changelogversion versionName="2.8.10" changeDate="December 19, 2026">
+        <changelogtext>[b]TachiyomiSY 1.13.2 backup compatibility (#76)[/b]. Moved ShinKu category backup fields out of the SY-reserved range so SY 1.13.2 backups restore cleanly while keeping legacy ShinKu 2.8.6-2.8.9 category schedules and parent links working.</changelogtext>
+        <changelogtext>[b]Library duplicate detection (#74)[/b]. Replaced substring matching with token-normalized title comparison, volume-suffix handling, and author tie-breaking to eliminate false-positive merge suggestions.</changelogtext>
+        <changelogtext>[b]Auto cross-device WebDAV sync (#68)[/b]. Added a Sync on App Background trigger with offline deferral and foreground catch-up, prevented failed WebDAV downloads from overwriting remote backups, and respected selected sync categories on restore.</changelogtext>
+        <changelogtext>[b]Performance and memory[/b]. Streamed Google Drive sync payloads, removed main-thread runBlocking calls from library updates and notification actions, and tuned Coil memory limits for low-RAM devices.</changelogtext>
+        <changelogtext>[b]Upstream reliability fixes[/b]. Closed leaked OkHttp responses in cover/preview fetchers, MangaUpdates, MangaDex logout, and EHentai favorites sync; guarded EHentai favorites sync against expired cookies and matched accepted gallery roots; forwarded MergedSource cover requests through the entry source client; and fixed SettingsDebugScreen back navigation.</changelogtext>
+        <changelogtext>[b]Community groundwork and test reliability (#70, #73)[/b]. Added the Shikimori community comments data layer and wired :data unit tests into CI.</changelogtext>
+    </changelogversion>
     <changelogversion versionName="2.8.10-preview.1" changeDate="December 15, 2026">
         <changelogtext>[b]TachiyomiSY 1.13.2 backup compatibility (#76)[/b]. Moved ShinKu category backup fields out of the SY-reserved range so SY 1.13.2 backups restore cleanly while keeping legacy ShinKu 2.8.6-2.8.9 category schedules and parent links working.</changelogtext>
         <changelogtext>[b]Library duplicate detection (#74)[/b]. Replaced substring matching with token-normalized title comparison, volume-suffix handling, and author tie-breaking to eliminate false-positive merge suggestions.</changelogtext>
