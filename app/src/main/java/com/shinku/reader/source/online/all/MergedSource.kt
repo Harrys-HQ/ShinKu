@@ -107,6 +107,15 @@ class MergedSource : HttpSource() {
         }
     }
 
+    suspend fun coverSource(mangaId: Long): HttpSource? {
+        val mangaReferences = getMergedReferencesById.await(mangaId)
+        if (mangaReferences.isEmpty()) return null
+        val reference = mangaReferences.firstOrNull { it.isInfoManga }
+            ?: mangaReferences.firstOrNull { it.mangaId != it.mergeId }
+            ?: return null
+        return sourceManager.getOrStub(reference.mangaSourceId) as? HttpSource
+    }
+
     suspend fun fetchChaptersForMergedManga(
         manga: Manga,
         downloadChapters: Boolean = true,

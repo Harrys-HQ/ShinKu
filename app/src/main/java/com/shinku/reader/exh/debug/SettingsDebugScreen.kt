@@ -28,7 +28,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -75,9 +74,6 @@ class SettingsDebugScreen : Screen() {
     override fun Content() {
         val navigator = LocalNavigator.currentOrThrow
         val scope = rememberCoroutineScope()
-        DisposableEffect(Unit) {
-            onDispose { navigator.pop() }
-        }
         val functions by produceState<ImmutableList<Pair<KFunction<*>, String>>?>(initialValue = null) {
             value = withContext(Dispatchers.Default) {
                 DebugFunctions::class.declaredFunctions.filter {
@@ -99,6 +95,7 @@ class SettingsDebugScreen : Screen() {
                 AppBar(
                     title = "DEBUG MENU",
                     scrollBehavior = scrollBehavior,
+                    navigateUp = navigator::pop,
                 )
             },
         ) { paddingValues ->

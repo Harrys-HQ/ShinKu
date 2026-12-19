@@ -12,6 +12,7 @@ import com.shinku.reader.domain.category.interactor.SetMangaCategories
 import com.shinku.reader.domain.category.interactor.UpdateCategory
 import com.shinku.reader.domain.category.model.Category
 import com.shinku.reader.domain.category.model.CategoryUpdate
+import com.shinku.reader.domain.chapter.interactor.GetChaptersByMangaId
 import com.shinku.reader.domain.manga.interactor.GetLibraryManga
 import com.shinku.reader.domain.manga.interactor.GetManga
 import com.shinku.reader.domain.manga.interactor.UpdateManga
@@ -20,6 +21,7 @@ import com.shinku.reader.domain.manga.model.Manga
 import com.shinku.reader.domain.source.service.SourceManager
 import com.shinku.reader.exh.GalleryAddEvent
 import com.shinku.reader.exh.GalleryAdder
+import com.shinku.reader.exh.eh.EHentaiUpdateHelper
 import com.shinku.reader.exh.eh.EHentaiUpdateWorker
 import com.shinku.reader.exh.log.xLog
 import com.shinku.reader.exh.source.EH_SOURCE_ID
@@ -57,6 +59,8 @@ class FavoritesSyncHelper(val context: Context) {
     private val setMangaCategories: SetMangaCategories by injectLazy()
     private val createCategoryWithName: CreateCategoryWithName by injectLazy()
     private val updateCategory: UpdateCategory by injectLazy()
+    private val updateHelper: EHentaiUpdateHelper by injectLazy()
+    private val getChaptersByMangaId: GetChaptersByMangaId by injectLazy()
 
     private val exhPreferences: ExhPreferences by injectLazy()
 
@@ -119,6 +123,10 @@ class FavoritesSyncHelper(val context: Context) {
         val favorites = try {
             status.value = FavoritesSyncStatus.Processing.DownloadingFavorites
             exh.fetchFavorites()
+        } catch (e: EHentai.NotLoggedInException) {
+            status.value = FavoritesSyncStatus.SyncError.NotLoggedInSyncError
+            logger.w(context.stringResource(SYMR.strings.please_login), e)
+            return
         } catch (e: Exception) {
             status.value = FavoritesSyncStatus.SyncError.FailedToFetchFavorites
             logger.e(context.stringResource(SYMR.strings.favorites_sync_could_not_fetch), e)
@@ -253,9 +261,11 @@ class FavoritesSyncHelper(val context: Context) {
 
         for (i in 1..retryCount) {
             try {
-                val resp = withIOContext { exh.client.newCall(request).await() }
+                val successful = withIOContext {
+                    exh.client.newCall(request).await().use { it.isSuccessful }
+                }
 
-                if (resp.isSuccessful) {
+                if (successful) {
                     success = true
                     break
                 }
@@ -400,7 +410,15 @@ class FavoritesSyncHelper(val context: Context) {
                     throw IgnoredException(error)
                 }
             } else if (result is GalleryAddEvent.Success) {
-                insertedMangaCategories += categories[it.category].id to result.manga
+                val manga = result.manga
+                val chapters = getChaptersByMangaId.await(manga.id)
+                val target = if (chapters.isEmpty()) {
+                    manga
+                } else {
+                    val (accepted, _, _) = updateHelper.findAcceptedRootAndDiscardOthers(manga.source, chapters)
+                    accepted.manga
+                }
+                insertedMangaCategories += categories[it.category].id to target
             }
         }
 
