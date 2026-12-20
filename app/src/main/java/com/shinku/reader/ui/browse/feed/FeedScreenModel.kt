@@ -1,22 +1,20 @@
 package com.shinku.reader.ui.browse.feed
 
-import com.shinku.reader.domain.category.model.Category
-import com.shinku.reader.core.common.preference.CheckboxState
-import com.shinku.reader.ui.browse.BrowseSelectionState
-import com.shinku.reader.ui.browse.BulkFavoriteCoordinator
-
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.util.fastAny
 import cafe.adriel.voyager.core.model.StateScreenModel
 import cafe.adriel.voyager.core.model.screenModelScope
+import com.shinku.reader.core.common.preference.CheckboxState
 import com.shinku.reader.core.common.util.lang.launchIO
 import com.shinku.reader.core.common.util.lang.launchNonCancellable
 import com.shinku.reader.core.common.util.lang.withIOContext
 import com.shinku.reader.core.common.util.system.logcat
+import com.shinku.reader.domain.category.model.Category
 import com.shinku.reader.domain.history.model.HistoryWithRelations
 import com.shinku.reader.domain.manga.interactor.GetManga
+import com.shinku.reader.domain.manga.interactor.GetMergeGroupMemberships
 import com.shinku.reader.domain.manga.interactor.NetworkToLocalManga
 import com.shinku.reader.domain.manga.interactor.UpdateManga
 import com.shinku.reader.domain.manga.model.toDomainManga
@@ -40,9 +38,10 @@ import com.shinku.reader.domain.source.repository.SourceHealthRepository
 import com.shinku.reader.domain.source.service.FeedLimits
 import com.shinku.reader.domain.source.service.SourceManager
 import com.shinku.reader.domain.source.service.SourcePreferences
-import com.shinku.reader.presentation.browse.FeedItemUI
-import com.shinku.reader.domain.manga.interactor.GetMergeGroupMemberships
 import com.shinku.reader.domain.track.interactor.GetTracks
+import com.shinku.reader.presentation.browse.FeedItemUI
+import com.shinku.reader.ui.browse.BrowseSelectionState
+import com.shinku.reader.ui.browse.BulkFavoriteCoordinator
 import com.shinku.reader.ui.library.seriesIdentities
 import com.shinku.reader.util.system.LocaleHelper
 import eu.kanade.tachiyomi.source.CatalogueSource
@@ -398,6 +397,12 @@ open class FeedScreenModel(
         libraryManga: List<DomainManga>,
         sources: List<CatalogueSource>,
     ) {
+        mutableState.updateIfActive {
+            it.copy(
+                activeSourceCount = sources.size,
+                topUserGenres = bestGenres.take(2).toImmutableList(),
+            )
+        }
         val libraryIds = libraryManga.map { it.id }.toSet()
         try {
             // Only seed from local library on initial cold load if feed is completely empty
@@ -446,6 +451,7 @@ open class FeedScreenModel(
                                 it.copy(
                                     featuredManga = featured.ifEmpty { it.featuredManga }.toImmutableList(),
                                     forYouManga = forYou.toImmutableList(),
+                                    isLibraryFallback = false,
                                 )
                             }
                         } finally {
@@ -537,6 +543,7 @@ open class FeedScreenModel(
                 featuredManga = featured.toImmutableList(),
                 forYouManga = forYou.toImmutableList(),
                 genreSections = offlineGenreMap.toImmutableMap(),
+                isLibraryFallback = true,
             )
         }
     }
@@ -1014,6 +1021,9 @@ data class FeedScreenState(
     val showSourceFeeds: Boolean = true,
     val isInitialLoadDone: Boolean = false,
     val failedSources: ImmutableList<CatalogueSource> = persistentListOf(),
+    val isLibraryFallback: Boolean = false,
+    val activeSourceCount: Int = 0,
+    val topUserGenres: ImmutableList<String> = persistentListOf(),
 ) {
     val selectedCategory: FeedCategory?
         get() = categories.getOrNull(selectedCategoryIndex) ?: categories.firstOrNull()

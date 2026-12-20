@@ -6,7 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
@@ -78,7 +78,8 @@ fun NavigationBar(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(66.dp)
+                        .heightIn(min = 66.dp)
+                        .padding(vertical = 4.dp)
                         .clip(islandShape)
                         .selectableGroup(),
                     verticalAlignment = Alignment.CenterVertically,

@@ -2,8 +2,8 @@ package com.shinku.reader.exh.assets.ehassets
 
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.shinku.reader.exh.assets.EhAssets
-import com.shinku.reader.exh.assets.ehassets.com.shinku.reader.exh.AllAssets
-import com.shinku.reader.exh.assets.ehassets.com.shinku.reader.exh.Assets
+import com.shinku.reader.exh.assets.ehassets.exh.AllAssets
+import com.shinku.reader.exh.assets.ehassets.exh.Assets
 import kotlin.collections.List as ____KtList
 
 public object ExhGroup

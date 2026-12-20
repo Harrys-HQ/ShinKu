@@ -44,16 +44,20 @@ import com.shinku.reader.presentation.core.util.collectAsState
 import com.shinku.reader.presentation.more.components.ReaderIdentityDialog
 import com.shinku.reader.presentation.more.settings.Preference
 import com.shinku.reader.presentation.more.settings.screen.appearance.AppLanguageScreen
+import com.shinku.reader.presentation.more.settings.widget.AiConnectionStatusCard
+import com.shinku.reader.presentation.more.settings.widget.AiCredentialState
+import com.shinku.reader.presentation.more.settings.widget.AiSetupHelper
+import com.shinku.reader.presentation.more.settings.widget.AiTestState
 import com.shinku.reader.presentation.more.settings.widget.AppThemeModePreferenceWidget
 import com.shinku.reader.presentation.more.settings.widget.AppThemePreferenceWidget
 import com.shinku.reader.ui.browse.migration.dead.DeadSourceScannerScreen
 import com.shinku.reader.ui.browse.migration.failed.FailedUpdatesMigrationScreen
+import com.shinku.reader.ui.category.CategoryUpdateScheduleScreen
+import com.shinku.reader.ui.diagnostics.AppDiagnosticsScreen
+import com.shinku.reader.ui.notification.WebhookSettingsScreen
 import com.shinku.reader.ui.reader.setting.ReaderBottomButton
 import com.shinku.reader.ui.reader.setting.ReaderPreferences
 import com.shinku.reader.ui.reader.viewer.pager.PagerConfig
-import com.shinku.reader.ui.diagnostics.AppDiagnosticsScreen
-import com.shinku.reader.ui.notification.WebhookSettingsScreen
-import com.shinku.reader.ui.category.CategoryUpdateScheduleScreen
 import com.shinku.reader.ui.sourcehealth.SourceHealthScreen
 import com.shinku.reader.util.system.toast
 import eu.kanade.tachiyomi.network.NetworkHelper
@@ -236,9 +240,18 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
         val activeKey by activeKeyPref.collectAsState()
         val activeModel by activeModelPref.collectAsState()
         val activeUrl by shinkuPreferences.openAiBaseUrl().collectAsState()
-        var testStatus by remember(aiEngineProvider, activeKey, activeModel, activeUrl) { mutableStateOf(MR.strings.connection_not_tested) }
-        var isTesting by remember(aiEngineProvider, activeKey, activeModel, activeUrl) { mutableStateOf(false) }
+        val translationEngine by shinkuPreferences.translationEngine().collectAsState()
+        var testState by remember(aiEngineProvider, activeKey, activeModel, activeUrl) { mutableStateOf(AiTestState.UNTESTED) }
         var testDetail by remember(aiEngineProvider, activeKey, activeModel, activeUrl) { mutableStateOf<String?>(null) }
+        val setupSnapshot = remember(aiEngineProvider, activeKey, activeModel, activeUrl, translationEngine) {
+            AiSetupHelper.buildSnapshot(
+                provider = aiEngineProvider,
+                apiKey = activeKey,
+                model = activeModel,
+                baseUrl = activeUrl,
+                translationEngine = translationEngine,
+            )
+        }
 
         val items = buildList<Preference.PreferenceItem<out Any, out Any>> {
             add(
@@ -404,67 +417,99 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
                 }
             }
 
-            add(Preference.PreferenceItem.InfoPreference(listOfNotNull(stringResource(testStatus), testDetail).joinToString("\n")))
             add(
-                Preference.PreferenceItem.TextPreference(
+                Preference.PreferenceItem.CustomPreference(
                     title = stringResource(MR.strings.connection_test),
-                    enabled = !isTesting,
-                    subtitle = "Sends a lightweight prompt to verify credentials and check roundtrip latency",
-                    onClick = connectionTest@{
-                        if (isTesting) return@connectionTest
-                        isTesting = true
-                        testDetail = null
-                        testStatus = MR.strings.connection_testing
-                        scope.launch {
-                            try {
-                                val startTime = System.currentTimeMillis()
-                                if (aiEngineProvider in listOf("openrouter", "deepseek", "groq", "openai", "custom")) {
-                                    val engine = aiEngineRegistry.getActiveEngine()
-                                    val result = engine.generateText("Respond with 'OK'")
-                                    val latency = System.currentTimeMillis() - startTime
-                                    testStatus = if (result.isSuccess) MR.strings.connection_succeeded else MR.strings.connection_failed
-                                    if (result.isSuccess) {
-                                        context.toast("Connected to $aiEngineProvider successfully! (${latency}ms)")
-                                    } else {
-                                        val err = result.exceptionOrNull()?.message ?: "Unknown error"
-                                        context.toast(context.stringResource(MR.strings.api_key_test_failed, err))
-                                    }
-                                } else {
-                                    val apiKey = shinkuPreferences.geminiApiKey().get().trim()
-                                    if (apiKey.isBlank()) {
-                                        testStatus = MR.strings.connection_failed
-                                        testDetail = context.stringResource(MR.strings.gemini_catalog_key_needed)
-                                        context.toast("API Key cannot be empty")
-                                        return@launch
-                                    }
-                                    val (isSuccess, rawDetail) = testGeminiConnection(
-                                        networkHelper,
-                                        apiKey,
-                                        shinkuPreferences.geminiModel().get().trim(),
-                                    )
-                                    val detail = rawDetail.replace(apiKey, "[redacted]").take(400)
-                                    testStatus = if (isSuccess) MR.strings.connection_succeeded else MR.strings.connection_failed
-                                    testDetail = detail
-                                    if (isSuccess) {
-                                        context.toast(detail)
-                                    } else {
-                                        context.toast(context.stringResource(MR.strings.api_key_test_failed, detail))
-                                    }
+                ) {
+                    AiConnectionStatusCard(
+                        snapshot = setupSnapshot,
+                        testState = testState,
+                        testDetail = testDetail,
+                        onTestConnection = {
+                            if (testState == AiTestState.TESTING) return@AiConnectionStatusCard
+                            when (setupSnapshot.credentialState) {
+                                AiCredentialState.MISSING_BASE_URL -> {
+                                    val msg = "Enter a valid custom API Base URL before testing."
+                                    testState = AiTestState.FAILED
+                                    testDetail = msg
+                                    context.toast(msg)
+                                    return@AiConnectionStatusCard
                                 }
-                            } catch (e: kotlinx.coroutines.CancellationException) {
-                                throw e
-                            } catch (e: Exception) {
-                                testStatus = MR.strings.connection_failed
-                                testDetail = (e.message ?: "Unknown error").let { message ->
-                                    if (activeKey.isNotBlank()) message.replace(activeKey.trim(), "[redacted]") else message
-                                }.take(400)
-                                context.toast(context.stringResource(MR.strings.api_key_test_failed, e.message ?: "Unknown error"))
-                            } finally {
-                                isTesting = false
+                                AiCredentialState.MISSING_KEY -> {
+                                    val msg = "Enter an API key for ${setupSnapshot.providerLabel} before testing."
+                                    testState = AiTestState.FAILED
+                                    testDetail = msg
+                                    context.toast(msg)
+                                    return@AiConnectionStatusCard
+                                }
+                                AiCredentialState.CONFIGURED, AiCredentialState.OPTIONAL_LOCAL -> Unit
                             }
-                        }
-                    },
-                ),
+
+                            testState = AiTestState.TESTING
+                            testDetail = null
+                            scope.launch {
+                                try {
+                                    val startTime = System.currentTimeMillis()
+                                    if (aiEngineProvider in listOf("openrouter", "deepseek", "groq", "openai", "custom")) {
+                                        val result = withIOContext {
+                                            val engine = aiEngineRegistry.getActiveEngine()
+                                            engine.generateText("Respond with 'OK'")
+                                        }
+                                        val latency = System.currentTimeMillis() - startTime
+                                        if (result.isSuccess) {
+                                            val detail = "${setupSnapshot.providerLabel} (${setupSnapshot.modelSummary}) responded in ${latency}ms."
+                                            testState = AiTestState.CONNECTED
+                                            testDetail = detail
+                                            context.toast(detail)
+                                        } else {
+                                            val detail = AiSetupHelper.formatActionableError(
+                                                result.exceptionOrNull()?.message,
+                                                activeKey,
+                                                aiEngineProvider,
+                                            )
+                                            testState = AiTestState.FAILED
+                                            testDetail = detail
+                                            context.toast(context.stringResource(MR.strings.api_key_test_failed, detail))
+                                        }
+                                    } else {
+                                        val apiKey = shinkuPreferences.geminiApiKey().get().trim()
+                                        val (isSuccess, rawDetail) = testGeminiConnection(
+                                            networkHelper,
+                                            apiKey,
+                                            shinkuPreferences.geminiModel().get().trim(),
+                                        )
+                                        if (isSuccess) {
+                                            val detail = AiSetupHelper.redactSecret(rawDetail, apiKey)
+                                            testState = AiTestState.CONNECTED
+                                            testDetail = detail
+                                            context.toast(detail)
+                                        } else {
+                                            val detail = AiSetupHelper.formatActionableError(
+                                                rawDetail,
+                                                apiKey,
+                                                aiEngineProvider,
+                                            )
+                                            testState = AiTestState.FAILED
+                                            testDetail = detail
+                                            context.toast(context.stringResource(MR.strings.api_key_test_failed, detail))
+                                        }
+                                    }
+                                } catch (e: kotlinx.coroutines.CancellationException) {
+                                    throw e
+                                } catch (e: Exception) {
+                                    val detail = AiSetupHelper.formatActionableError(
+                                        e.message,
+                                        activeKey,
+                                        aiEngineProvider,
+                                    )
+                                    testState = AiTestState.FAILED
+                                    testDetail = detail
+                                    context.toast(context.stringResource(MR.strings.api_key_test_failed, detail))
+                                }
+                            }
+                        },
+                    )
+                },
             )
         }
 

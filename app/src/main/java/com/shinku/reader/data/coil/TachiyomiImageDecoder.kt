@@ -55,14 +55,7 @@ class TachiyomiImageDecoder(private val resources: ImageSource, private val opti
         if (options.webtoonStrips) return decodeStrips()
 
         // SY -->
-        var coverStream: BufferedInputStream? = null
-        if (resources.sourceOrNull()?.peek()?.use { CbzCrypto.detectCoverImageArchive(it.inputStream()) } == true) {
-            if (resources.source().peek().use { ImageUtil.findImageType(it.inputStream()) == null }) {
-                coverStream = UniFile.fromFile(resources.file().toFile())
-                    ?.archiveReader(context = context)
-                    ?.getCoverStream()
-            }
-        }
+        val coverStream = resolveCoverStream()
         val decoder = resources.sourceOrNull()?.use {
             coverStream.use { coverStream ->
                 val stream = ImageUtil.sanitizeAvifSequenceStream(coverStream ?: it.inputStream())
@@ -148,13 +141,18 @@ class TachiyomiImageDecoder(private val resources: ImageSource, private val opti
                     inSampleSize = sampleSize
                 }
 
-                for (top in 0 until srcHeight step bandRows) {
-                    val bottom = min(top + bandRows, srcHeight)
-                    val rect = Rect(0, top, srcWidth, bottom)
-                    val strip = regionDecoder.decodeRegion(rect, decodeOptions)
-                    if (strip != null) {
-                        strips.add(strip)
+                try {
+                    for (top in 0 until srcHeight step bandRows) {
+                        val bottom = min(top + bandRows, srcHeight)
+                        val rect = Rect(0, top, srcWidth, bottom)
+                        val strip = regionDecoder.decodeRegion(rect, decodeOptions)
+                        if (strip != null) {
+                            strips.add(strip)
+                        }
                     }
+                } catch (t: Throwable) {
+                    strips.forEach { it.recycle() }
+                    throw t
                 }
 
                 if (strips.isNotEmpty()) {
@@ -169,14 +167,7 @@ class TachiyomiImageDecoder(private val resources: ImageSource, private val opti
         }
 
         // Fallback for formats not supported by BitmapRegionDecoder (e.g. AVIF, JXL)
-        var coverStream: BufferedInputStream? = null
-        if (resources.sourceOrNull()?.peek()?.use { CbzCrypto.detectCoverImageArchive(it.inputStream()) } == true) {
-            if (resources.source().peek().use { ImageUtil.findImageType(it.inputStream()) == null }) {
-                coverStream = UniFile.fromFile(resources.file().toFile())
-                    ?.archiveReader(context = context)
-                    ?.getCoverStream()
-            }
-        }
+        val coverStream = resolveCoverStream()
         val decoder = resources.sourceOrNull()?.use {
             coverStream.use { coverStream ->
                 val stream = ImageUtil.sanitizeAvifSequenceStream(coverStream ?: it.inputStream())
@@ -201,18 +192,43 @@ class TachiyomiImageDecoder(private val resources: ImageSource, private val opti
         check(fullBitmap != null) { "Failed to decode image" }
 
         val stripRows = (STRIP_BYTES / (fullBitmap.width * 4)).coerceAtLeast(1)
-        val strips = mutableListOf<Bitmap>()
-        for (top in 0 until fullBitmap.height step stripRows) {
-            val rows = min(stripRows, fullBitmap.height - top)
-            val strip = Bitmap.createBitmap(fullBitmap, 0, top, fullBitmap.width, rows)
-            strips.add(strip)
+        if (fullBitmap.height <= stripRows) {
+            return@withPermit DecodeResult(
+                image = StripsImage(listOf(fullBitmap)),
+                isSampled = sampleSize > 1,
+            )
         }
-        fullBitmap.recycle()
+
+        val strips = mutableListOf<Bitmap>()
+        try {
+            for (top in 0 until fullBitmap.height step stripRows) {
+                val rows = min(stripRows, fullBitmap.height - top)
+                strips.add(Bitmap.createBitmap(fullBitmap, 0, top, fullBitmap.width, rows))
+            }
+        } catch (t: Throwable) {
+            strips.forEach { it.recycle() }
+            throw t
+        } finally {
+            fullBitmap.recycle()
+        }
 
         DecodeResult(
             image = StripsImage(strips),
             isSampled = sampleSize > 1,
         )
+    }
+
+    private fun resolveCoverStream(): BufferedInputStream? {
+        val isCoverArchive = resources.sourceOrNull()?.peek()?.inputStream()?.buffered(128)?.use { stream ->
+            ImageUtil.findImageType(stream) == null && CbzCrypto.detectCoverImageArchive(stream)
+        } == true
+        return if (isCoverArchive) {
+            UniFile.fromFile(resources.file().toFile())
+                ?.archiveReader(context = context)
+                ?.getCoverStream()
+        } else {
+            null
+        }
     }
 
     class Factory : Decoder.Factory {
@@ -226,24 +242,34 @@ class TachiyomiImageDecoder(private val resources: ImageSource, private val opti
         }
 
         private fun isApplicable(source: BufferedSource): Boolean {
-            val type = source.peek().inputStream().buffered().use { stream ->
-                ImageUtil.findImageType(stream)
-            }
-            // SY -->
-            source.peek().inputStream().use { stream ->
-                if (CbzCrypto.detectCoverImageArchive(stream)) return true
-            }
-            // SY <--
-            return when (type) {
-                ImageUtil.ImageType.AVIF, ImageUtil.ImageType.JXL -> true
-                ImageUtil.ImageType.HEIF -> Build.VERSION.SDK_INT < Build.VERSION_CODES.O
-                else -> false
+            return source.peek().inputStream().buffered(128).use { stream ->
+                val type = ImageUtil.findImageType(stream)
+                isApplicable(
+                    type = type,
+                    sdkInt = Build.VERSION.SDK_INT,
+                    isCoverImageArchive = { CbzCrypto.detectCoverImageArchive(stream) },
+                )
             }
         }
 
         override fun equals(other: Any?) = other is Factory
 
         override fun hashCode() = javaClass.hashCode()
+
+        companion object {
+            internal fun isApplicable(
+                type: ImageUtil.ImageType?,
+                sdkInt: Int,
+                isCoverImageArchive: () -> Boolean,
+            ): Boolean {
+                return when (type) {
+                    ImageUtil.ImageType.AVIF, ImageUtil.ImageType.JXL -> true
+                    ImageUtil.ImageType.HEIF -> sdkInt < Build.VERSION_CODES.O
+                    null -> isCoverImageArchive()
+                    else -> false
+                }
+            }
+        }
     }
 
     companion object {

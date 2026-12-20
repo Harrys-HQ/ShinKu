@@ -1,19 +1,19 @@
 package com.shinku.reader.exh.md.network
 
-import com.shinku.reader.domain.track.service.TrackPreferences
+import com.shinku.reader.core.common.util.system.logcat
 import com.shinku.reader.data.track.mdlist.MdList
 import com.shinku.reader.data.track.myanimelist.dto.MALOAuth
-import eu.kanade.tachiyomi.network.POST
-import eu.kanade.tachiyomi.network.awaitSuccess
-import eu.kanade.tachiyomi.network.parseAs
+import com.shinku.reader.domain.track.service.TrackPreferences
 import com.shinku.reader.exh.md.utils.MdApi
 import com.shinku.reader.exh.md.utils.MdConstants
 import com.shinku.reader.exh.md.utils.MdUtil
+import eu.kanade.tachiyomi.network.POST
+import eu.kanade.tachiyomi.network.awaitSuccess
+import eu.kanade.tachiyomi.network.parseAs
 import logcat.LogPriority
 import okhttp3.FormBody
 import okhttp3.Headers
 import okhttp3.OkHttpClient
-import com.shinku.reader.core.common.util.system.logcat
 
 class MangaDexLoginHelper(
     private val client: OkHttpClient,

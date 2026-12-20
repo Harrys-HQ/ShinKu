@@ -1,5 +1,13 @@
 # ShinKu Changelog
 
+## 2.8.11 (2026-12-21)
+
+- **Reader decode and memory optimizations (#75).** Consolidated `TachiyomiImageDecoder` header checks into a single peek, added a single-strip AVIF/JXL fast path with safe bitmap cleanup, bound `ArchivePageLoader` coroutines to loader lifecycle without duplicate byte copies, and capped preload depth on low-RAM devices.
+- **UI readability and reachability.** Unclipped Manga Details action buttons, added Resume FAB bottom scroll clearance, wrapped Resume and Similar Vibes titles, centered More stat pills with TalkBack labels, and made the floating bottom navigation bar grow cleanly with larger system font sizes.
+- **AI setup and live connection test.** Added a Sanctuary status card in AI settings showing provider, masked credentials, capability/fallback readiness, pre-flight validation, full secret redaction, and actionable 401/429/404/network error messages.
+- **Discover clarity.** Added an explicit library-fallback banner with Retry when sources are missing or offline, personalized `"Because you read..."` genre subtitles, clearer empty states, and Retry/Reset actions for empty genre filters.
+- **Build and package hygiene (#82, #84, #86).** Removed the stale 33,495-line Komikku `baseline-prof.txt` and aligned 25 Kotlin file paths and packages while preserving `eu.kanade.tachiyomi` extension ABI compatibility.
+
 ## 2.8.10 (2026-12-19)
 
 - **TachiyomiSY 1.13.2 backup compatibility (#76).** Moved ShinKu's `BackupCategory` fields to `@ProtoNumber(12001)`/`@ProtoNumber(12002)` to resolve the wire-type collision with SY 1.13.2 (`version`/`uid`/`lastModifiedAt`), added backward-compatible decoding for ShinKu 2.8.6–2.8.9 backups, and added defaults on `BackupMergedMangaReference.mergeUrl`.

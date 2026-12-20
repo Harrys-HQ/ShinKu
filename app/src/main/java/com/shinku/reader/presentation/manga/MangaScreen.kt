@@ -93,6 +93,7 @@ import com.shinku.reader.presentation.core.components.material.PullRefresh
 import com.shinku.reader.presentation.core.components.material.Scaffold
 import com.shinku.reader.presentation.core.components.material.padding
 import com.shinku.reader.presentation.core.i18n.stringResource
+import com.shinku.reader.presentation.core.util.plus
 import com.shinku.reader.presentation.core.util.shouldExpandFAB
 import com.shinku.reader.presentation.manga.components.ChapterDownloadAction
 import com.shinku.reader.presentation.manga.components.ChapterHeader
@@ -344,6 +345,8 @@ private fun MangaScreenSmallImpl(
         onAllChapterSelected(false)
     }
 
+    val showResumeFab = chapters.any { !it.chapter.read } && !isAnySelected
+
     Scaffold(
         topBar = {
             val selectedChapterCount: Int = remember(chapters) {
@@ -403,7 +406,7 @@ private fun MangaScreenSmallImpl(
         },
         floatingActionButton = {
             AnimatedVisibility(
-                visible = chapters.any { !it.chapter.read } && !isAnySelected,
+                visible = showResumeFab,
                 enter = fadeIn(),
                 exit = fadeOut(),
             ) {
@@ -433,7 +436,7 @@ private fun MangaScreenSmallImpl(
             LazyColumn(
                 modifier = Modifier.fillMaxHeight(),
                 state = chapterListState,
-                contentPadding = contentPadding,
+                contentPadding = contentPadding + PaddingValues(bottom = if (showResumeFab) 88.dp else 0.dp),
             ) {
                 item(key = MangaScreenItem.INFO_BOX) {
                     MangaInfoBox(

@@ -3,6 +3,7 @@ package com.shinku.reader.presentation.manga.components
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -108,24 +109,29 @@ fun MangaRecapCard(
                         horizontalArrangement = Arrangement.End,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        TextButton(onClick = { onDismissRecap?.invoke() }) {
+                        TextButton(
+                            onClick = { onDismissRecap?.invoke() },
+                            modifier = Modifier.heightIn(min = 48.dp),
+                        ) {
                             Text("Close", color = MaterialTheme.colorScheme.primary)
                         }
                     }
                 }
                 else -> {
-                    Row(
-                        horizontalArrangement = Arrangement.End,
-                        verticalAlignment = Alignment.CenterVertically,
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        TextButton(onClick = { onDismissRecap?.invoke() }) {
+                        TextButton(
+                            onClick = { onDismissRecap?.invoke() },
+                            modifier = Modifier.heightIn(min = 48.dp),
+                        ) {
                             Text(
                                 text = "Ignore",
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        Spacer(modifier = Modifier.width(8.dp))
                         FilledTonalButton(
                             onClick = { onGenerateRecap?.invoke() },
                             shape = SanctuaryShapes.medium,
@@ -133,7 +139,7 @@ fun MangaRecapCard(
                                 containerColor = MaterialTheme.colorScheme.primary,
                                 contentColor = MaterialTheme.colorScheme.onPrimary,
                             ),
-                            modifier = Modifier.heightIn(min = 40.dp),
+                            modifier = Modifier.heightIn(min = 48.dp),
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.AutoAwesome,
@@ -205,7 +211,7 @@ fun SimilarVibesSection(
                         Text(
                             text = manga.title,
                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                            maxLines = 1,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                             color = MaterialTheme.colorScheme.onSurface,
                         )

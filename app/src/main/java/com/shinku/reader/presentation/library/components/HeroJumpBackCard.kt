@@ -293,7 +293,7 @@ fun HeroJumpBackCard(
                     verticalArrangement = Arrangement.Center,
                 ) {
                     SanctuaryOverlineBadge(
-                        text = "JUMP BACK IN",
+                        text = stringResource(MR.strings.library_continue_reading),
                         compact = true,
                     )
 
@@ -304,7 +304,7 @@ fun HeroJumpBackCard(
                         style = MaterialTheme.typography.titleMedium.copy(
                             fontWeight = FontWeight.Bold,
                         ),
-                        maxLines = 1,
+                        maxLines = 3,
                         overflow = TextOverflow.Ellipsis,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
@@ -314,16 +314,16 @@ fun HeroJumpBackCard(
                     Text(
                         text = formatChapterText(chapter),
                         style = MaterialTheme.typography.bodySmall,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
 
                     Spacer(modifier = Modifier.height(10.dp))
 
-                    Row(
+                    FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),
-                        verticalAlignment = Alignment.CenterVertically,
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         FilledTonalButton(
                             onClick = onClickContinue,
@@ -333,7 +333,7 @@ fun HeroJumpBackCard(
                                 containerColor = MaterialTheme.colorScheme.primary,
                                 contentColor = MaterialTheme.colorScheme.onPrimary,
                             ),
-                            modifier = Modifier.heightIn(min = 40.dp),
+                            modifier = Modifier.heightIn(min = 48.dp),
                         ) {
                             Icon(
                                 imageVector = Icons.Default.PlayArrow,
@@ -342,7 +342,7 @@ fun HeroJumpBackCard(
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
-                                text = "Resume",
+                                text = stringResource(MR.strings.action_resume),
                                 style = MaterialTheme.typography.labelLarge.copy(
                                     fontWeight = FontWeight.SemiBold,
                                 ),
@@ -352,12 +352,17 @@ fun HeroJumpBackCard(
                         OutlinedButton(
                             onClick = onClickDetails,
                             shape = SanctuaryShapes.medium,
-                            modifier = Modifier.heightIn(min = 40.dp),
+                            modifier = Modifier.heightIn(min = 48.dp),
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.AutoStories,
-                                contentDescription = "Details",
+                                contentDescription = stringResource(MR.strings.library_open_details),
                                 modifier = Modifier.size(16.dp),
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = stringResource(MR.strings.library_open_details),
+                                style = MaterialTheme.typography.labelMedium,
                             )
                         }
                     }

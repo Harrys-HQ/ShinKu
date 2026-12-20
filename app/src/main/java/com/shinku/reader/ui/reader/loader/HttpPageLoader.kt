@@ -1,19 +1,23 @@
 package com.shinku.reader.ui.reader.loader
 
-import com.shinku.reader.domain.source.service.SourcePreferences
+import android.app.Application
+import com.shinku.reader.core.common.util.lang.launchIO
+import com.shinku.reader.core.common.util.lang.withIOContext
 import com.shinku.reader.data.cache.ChapterCache
 import com.shinku.reader.data.database.models.toDomainChapter
 import com.shinku.reader.domain.manga.model.toSManga
-import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.source.online.HttpSource
-import com.shinku.reader.ui.reader.model.ReaderChapter
-import com.shinku.reader.ui.reader.model.ReaderPage
-import com.shinku.reader.ui.reader.setting.ReaderPreferences
+import com.shinku.reader.domain.source.service.SourcePreferences
 import com.shinku.reader.exh.source.isEhBasedSource
 import com.shinku.reader.exh.util.DataSaver
 import com.shinku.reader.exh.util.DataSaver.Companion.getImage
+import com.shinku.reader.ui.reader.model.ReaderChapter
+import com.shinku.reader.ui.reader.model.ReaderPage
+import com.shinku.reader.ui.reader.setting.ReaderPreferences
+import com.shinku.reader.util.system.DeviceUtil
 import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.network.awaitSuccess
+import eu.kanade.tachiyomi.source.model.Page
+import eu.kanade.tachiyomi.source.online.HttpSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.DelicateCoroutinesApi
@@ -24,8 +28,6 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.suspendCancellableCoroutine
-import com.shinku.reader.core.common.util.lang.launchIO
-import com.shinku.reader.core.common.util.lang.withIOContext
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.util.concurrent.PriorityBlockingQueue
@@ -47,6 +49,7 @@ internal class HttpPageLoader(
     sourcePreferences: SourcePreferences = Injekt.get(),
     private val avgPageTimeProvider: (() -> Long)? = null,
     private val canLoadAhead: () -> Boolean = { true },
+    private val isLowRamDevice: Boolean = DeviceUtil.isLowRamDevice(Injekt.get<Application>()),
     // SY <--
 ) : PageLoader() {
 
@@ -57,27 +60,20 @@ internal class HttpPageLoader(
      */
     private val queue = PriorityBlockingQueue<PriorityPage>()
 
-    private val preloadSize = run {
-        val performanceMode = Injekt.get<com.shinku.reader.domain.base.BasePreferences>().performanceMode().get()
-        if (performanceMode == 2) 2 else readerPreferences.preloadSize().get()
-    }
+    private val preloadSize = resolveBasePreloadSize(
+        performanceMode = Injekt.get<com.shinku.reader.domain.base.BasePreferences>().performanceMode().get(),
+        configuredPreloadSize = readerPreferences.preloadSize().get(),
+        isLowRamDevice = isLowRamDevice,
+    )
 
     private fun getDynamicPreloadSize(): Int {
-        if (!canLoadAhead()) {
-            return LIMITED_PAGES_AHEAD
-        }
-
-        if (!Injekt.get<com.shinku.reader.exh.source.ShinKuPreferences>().predictiveLoading().get()) {
-            return preloadSize
-        }
-
-        val avgTime = avgPageTimeProvider?.invoke() ?: 0L
-        return when {
-            avgTime in 500..5_000 -> (preloadSize * 2).coerceAtMost(30)
-            avgTime in 5_001..12_000 -> (preloadSize + 2).coerceAtMost(25)
-            avgTime > 45_000 -> (preloadSize / 2).coerceAtLeast(2)
-            else -> preloadSize
-        }
+        return resolveDynamicPreloadSize(
+            basePreloadSize = preloadSize,
+            canLoadAhead = canLoadAhead(),
+            predictiveLoading = Injekt.get<com.shinku.reader.exh.source.ShinKuPreferences>().predictiveLoading().get(),
+            avgPageTimeMs = avgPageTimeProvider?.invoke() ?: 0L,
+            isLowRamDevice = isLowRamDevice,
+        )
     }
 
     // SY -->
@@ -116,7 +112,7 @@ internal class HttpPageLoader(
     override suspend fun getPages(): List<ReaderPage> {
         val pages = try {
             val cachedPages = chapterCache.getPageListFromCache(chapter.chapter.toDomainChapter()!!)
-            if (cachedPages.isEmpty() || cachedPages.any { it.imageUrl.isNullOrBlank() && it.url.isBlank() || it.imageUrl?.contains("mangadex.org/data") == true }) {
+            if (cachedPages.isEmpty() || cachedPages.any { (it.imageUrl.isNullOrBlank() && it.url.isBlank()) || it.imageUrl?.contains("mangadex.org/data") == true }) {
                 error("Invalid or corrupted cached page list")
             }
             cachedPages
@@ -426,6 +422,51 @@ internal class HttpPageLoader(
                 }
             } catch (_: Throwable) {
                 emptyList()
+            }
+        }
+    }
+
+    companion object {
+        private const val LOW_RAM_BASE_PRELOAD_CAP = 4
+        private const val LOW_RAM_PREDICTIVE_PRELOAD_CAP = 6
+
+        internal fun resolveBasePreloadSize(
+            performanceMode: Int,
+            configuredPreloadSize: Int,
+            isLowRamDevice: Boolean,
+        ): Int {
+            if (performanceMode == 2) return 2
+            return if (isLowRamDevice) {
+                configuredPreloadSize.coerceAtMost(LOW_RAM_BASE_PRELOAD_CAP)
+            } else {
+                configuredPreloadSize
+            }
+        }
+
+        internal fun resolveDynamicPreloadSize(
+            basePreloadSize: Int,
+            canLoadAhead: Boolean,
+            predictiveLoading: Boolean,
+            avgPageTimeMs: Long,
+            isLowRamDevice: Boolean,
+        ): Int {
+            if (!canLoadAhead) {
+                return LIMITED_PAGES_AHEAD
+            }
+            if (!predictiveLoading) {
+                return basePreloadSize
+            }
+
+            val dynamicSize = when {
+                avgPageTimeMs in 500..5_000 -> (basePreloadSize * 2).coerceAtMost(30)
+                avgPageTimeMs in 5_001..12_000 -> (basePreloadSize + 2).coerceAtMost(25)
+                avgPageTimeMs > 45_000 -> (basePreloadSize / 2).coerceAtLeast(2)
+                else -> basePreloadSize
+            }
+            return if (isLowRamDevice) {
+                dynamicSize.coerceAtMost(LOW_RAM_PREDICTIVE_PRELOAD_CAP)
+            } else {
+                dynamicSize
             }
         }
     }

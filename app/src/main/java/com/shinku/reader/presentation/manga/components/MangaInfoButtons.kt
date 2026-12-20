@@ -50,20 +50,18 @@ fun MangaInfoButtons(
                     vertical = MaterialTheme.padding.extraSmall,
                 ),
             horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),
-            verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.extraSmall),
+            verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),
         ) {
             if (showVibeButton) {
                 FilledTonalButton(
                     onClick = onVibeClicked,
                     shape = SanctuaryShapes.medium,
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                     colors = ButtonDefaults.filledTonalButtonColors(
                         containerColor = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary,
                     ),
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = 42.dp),
+                    modifier = Modifier.heightIn(min = 48.dp),
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.AutoAwesome,
@@ -74,7 +72,7 @@ fun MangaInfoButtons(
                     Text(
                         text = stringResource(MR.strings.action_find_similar_vibes),
                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
@@ -83,10 +81,8 @@ fun MangaInfoButtons(
                 OutlinedButton(
                     onClick = onMergeWithAnotherClicked,
                     shape = SanctuaryShapes.medium,
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = 42.dp),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                    modifier = Modifier.heightIn(min = 48.dp),
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Outlined.CallMerge,
@@ -97,7 +93,7 @@ fun MangaInfoButtons(
                     Text(
                         text = stringResource(SYMR.strings.merge_with_another_source),
                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
@@ -106,10 +102,8 @@ fun MangaInfoButtons(
                 OutlinedButton(
                     onClick = onRecommendClicked,
                     shape = SanctuaryShapes.medium,
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = 42.dp),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                    modifier = Modifier.heightIn(min = 48.dp),
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Explore,
@@ -120,7 +114,7 @@ fun MangaInfoButtons(
                     Text(
                         text = stringResource(SYMR.strings.az_recommends),
                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }

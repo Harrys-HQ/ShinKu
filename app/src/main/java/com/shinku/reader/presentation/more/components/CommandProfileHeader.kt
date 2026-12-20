@@ -29,7 +29,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.shinku.reader.domain.history.model.SanctuaryLevelInfo
@@ -161,6 +164,9 @@ fun CommandProfileHeader(
                     Spacer(modifier = Modifier.width(8.dp))
 
                     Surface(
+                        modifier = Modifier.semantics(mergeDescendants = true) {
+                            contentDescription = "${levelInfo.streakShields} streak shields"
+                        },
                         shape = SanctuaryShapes.pill,
                         color = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
                         border = BorderStroke(
@@ -271,6 +277,7 @@ private fun MetricPill(
                     fontWeight = FontWeight.ExtraBold,
                 ),
                 color = MaterialTheme.colorScheme.primary,
+                textAlign = TextAlign.Center,
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -278,6 +285,7 @@ private fun MetricPill(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
             )

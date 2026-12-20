@@ -1,4 +1,4 @@
-package com.shinku.reader.core.metadata.com.shinku.reader
+package com.shinku.reader.core.metadata.tachiyomi
 
 import kotlinx.serialization.Serializable
 
