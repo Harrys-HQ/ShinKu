@@ -1,6 +1,12 @@
 # ShinKu project memory
 
-Last updated: 2026-12-19. Latest stable release: `2.8.10` (`161`). Latest preview release: `2.8.10-preview.1` (`160`). Baseline review commit: `19121ebce1`.
+Last updated: 2026-12-21. Latest stable release: `2.8.11` (`162`). Latest preview release: `2.8.10-preview.1` (`160`). Baseline review commit: `19121ebce1`.
+
+## Stable 2.8.11 published — December 21
+
+- Published [ShinKu 2.8.11](https://github.com/Harrys-HQ/ShinKu/releases/tag/v2.8.11) (`versionCode = 162`) from `9a5948b41c` on `origin/main` with all five `devRelease` APKs uploaded and verified (`arm64-v8a`, `armeabi-v7a`, `universal`, `x86`, `x86_64`).
+- Bundled `#75` reader optimizations (`TachiyomiImageDecoder` single-peek detection & single-strip AVIF/JXL fast path, `ArchivePageLoader` lifecycle-bound scope without duplicate byte copies, `HttpPageLoader` low-RAM preload caps), UI/UX Polish Batch 1 (`HeroJumpBackCard`, `MangaInfoButtons`, `MangaVibesAndRecap`, `CommandProfileHeader`, `MangaScreen` Resume FAB clearance, `NavigationBar` font-scale height), AI Setup & Live Connection Test (`AiSetupStatus.kt`, `AiConnectionStatusCard.kt`, `SettingsShinKuSettingsScreen.kt` secret redaction & actionable errors), Discover Clarity (`DiscoverStatusBanner.kt`, `FeedScreenModel.kt`, `FeedScreen.kt`), `#82`/`#86` stale `baseline-prof.txt` removal, and `#84` 25 Kotlin folder/package alignments (preserving `eu.kanade.tachiyomi` extension ABI).
+- Verified `compileDevReleaseKotlin`, `:app:testDevDebugUnitTest` (16/16 across `ExtensionCompatibilityTest`, `ReaderOptimizationTest`, `AiSetupStatusTest`, `DiscoverClarityTest`), ratcheted `spotlessCheck`, and `assembleDevRelease`. Closed `#81`, `#82`, `#83`, `#84`, `#85`, and `#86`; `#61`, `#72`, and `#75` remain open.
 
 ## Stable 2.8.10 published — December 19
 
