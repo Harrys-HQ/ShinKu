@@ -4,8 +4,27 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Immutable
 import cafe.adriel.voyager.core.model.StateScreenModel
 import cafe.adriel.voyager.core.model.screenModelScope
+import com.shinku.reader.core.common.preference.CheckboxState
+import com.shinku.reader.core.common.preference.mapAsCheckboxState
+import com.shinku.reader.core.common.util.lang.launchIO
+import com.shinku.reader.core.common.util.lang.withIOContext
+import com.shinku.reader.core.common.util.system.logcat
 import com.shinku.reader.core.util.insertSeparators
+import com.shinku.reader.domain.category.interactor.GetCategories
+import com.shinku.reader.domain.category.interactor.SetMangaCategories
+import com.shinku.reader.domain.category.model.Category
+import com.shinku.reader.domain.chapter.model.Chapter
+import com.shinku.reader.domain.history.interactor.GetHistory
+import com.shinku.reader.domain.history.interactor.GetNextChapters
+import com.shinku.reader.domain.history.interactor.RemoveHistory
+import com.shinku.reader.domain.history.model.HistoryWithRelations
+import com.shinku.reader.domain.library.service.LibraryPreferences
+import com.shinku.reader.domain.manga.interactor.GetDuplicateLibraryManga
+import com.shinku.reader.domain.manga.interactor.GetManga
 import com.shinku.reader.domain.manga.interactor.UpdateManga
+import com.shinku.reader.domain.manga.model.Manga
+import com.shinku.reader.domain.manga.model.MangaWithChapterCount
+import com.shinku.reader.domain.source.service.SourceManager
 import com.shinku.reader.domain.track.interactor.AddTracks
 import com.shinku.reader.presentation.history.HistoryUiModel
 import com.shinku.reader.util.lang.toLocalDate
@@ -23,25 +42,6 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import logcat.LogPriority
-import com.shinku.reader.core.common.preference.CheckboxState
-import com.shinku.reader.core.common.preference.mapAsCheckboxState
-import com.shinku.reader.core.common.util.lang.launchIO
-import com.shinku.reader.core.common.util.lang.withIOContext
-import com.shinku.reader.core.common.util.system.logcat
-import com.shinku.reader.domain.category.interactor.GetCategories
-import com.shinku.reader.domain.category.interactor.SetMangaCategories
-import com.shinku.reader.domain.category.model.Category
-import com.shinku.reader.domain.chapter.model.Chapter
-import com.shinku.reader.domain.history.interactor.GetHistory
-import com.shinku.reader.domain.history.interactor.GetNextChapters
-import com.shinku.reader.domain.history.interactor.RemoveHistory
-import com.shinku.reader.domain.history.model.HistoryWithRelations
-import com.shinku.reader.domain.library.service.LibraryPreferences
-import com.shinku.reader.domain.manga.interactor.GetDuplicateLibraryManga
-import com.shinku.reader.domain.manga.interactor.GetManga
-import com.shinku.reader.domain.manga.model.Manga
-import com.shinku.reader.domain.manga.model.MangaWithChapterCount
-import com.shinku.reader.domain.source.service.SourceManager
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
@@ -207,8 +207,11 @@ class HistoryScreenModel(
                     moveMangaToCategory(manga.id, null)
                 }
 
-                // Choose a category
-                else -> showChangeCategoryDialog(manga)
+                // Choose a category — wait for dialog confirmation before binding trackers
+                else -> {
+                    showChangeCategoryDialog(manga)
+                    return@launchIO
+                }
             }
 
             // Sync with tracking services if applicable

@@ -112,7 +112,10 @@ class ChapterRepositoryImpl(
     }
 
     override suspend fun getChaptersByIds(ids: List<Long>): List<Chapter> {
-        return handler.awaitList { chaptersQueries.getChaptersByIds(ids, ChapterMapper::mapChapter) }
+        if (ids.isEmpty()) return emptyList()
+        return ids.distinct().chunked(900).flatMap { chunk ->
+            handler.awaitList { chaptersQueries.getChaptersByIds(chunk, ChapterMapper::mapChapter) }
+        }
     }
 
     override suspend fun getChapterByMangaIdAsFlow(mangaId: Long, applyScanlatorFilter: Boolean): Flow<List<Chapter>> {

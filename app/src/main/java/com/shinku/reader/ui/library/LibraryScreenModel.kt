@@ -838,7 +838,7 @@ class LibraryScreenModel(
     suspend fun getNextUnreadChapter(manga: Manga): Chapter? {
         // SY -->
         val mergedManga = getMergedMangaById.await(manga.id).associateBy { it.id }
-        return if (manga.id == MERGED_SOURCE_ID) {
+        return if (manga.source == MERGED_SOURCE_ID) {
             getMergedChaptersByMangaId.await(manga.id, applyScanlatorFilter = true)
         } else {
             getChaptersByMangaId.await(manga.id, applyScanlatorFilter = true)
@@ -1378,9 +1378,9 @@ class LibraryScreenModel(
             // Create a copy of selected manga
             val mangaList = state.value.selectedManga
 
-            // Hide the default category because it has a different behavior than the ones from db.
+            // Hide the default category and virtual smart categories because they are not persisted in db.
             // SY -->
-            val categories = state.value.libraryData.categories.filter { it.id != 0L }
+            val categories = state.value.libraryData.categories.filter { it.id > 0L }
             // SY <--
 
             // Get indexes of the common categories to preselect.

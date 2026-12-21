@@ -55,6 +55,18 @@ class ShinKuPreferences(
 
     fun openAiModel() = preferenceStore.getString("pref_openai_model", "auto")
 
+    fun deepSeekApiKey() = preferenceStore.getString("pref_deepseek_api_key", "")
+
+    fun deepSeekModel() = preferenceStore.getString("pref_deepseek_model", "auto")
+
+    fun groqApiKey() = preferenceStore.getString("pref_groq_api_key", "")
+
+    fun groqModel() = preferenceStore.getString("pref_groq_model", "auto")
+
+    fun customAiApiKey() = preferenceStore.getString("pref_custom_ai_api_key", "")
+
+    fun customAiModel() = preferenceStore.getString("pref_custom_ai_model", "auto")
+
     fun translationEngine() = preferenceStore.getString("pref_translation_engine", "auto")
 
     fun readerNickname() = preferenceStore.getString("pref_reader_nickname", "")
@@ -128,12 +140,16 @@ class ShinKuPreferences(
     fun isAiConfigured(): Boolean {
         return when (aiEngineProvider().get()) {
             "openrouter" -> openRouterApiKey().get().isNotBlank()
-            "deepseek", "groq", "openai" -> openAiApiKey().get().isNotBlank()
+            "deepseek" -> deepSeekApiKey().get().isNotBlank()
+            "groq" -> groqApiKey().get().isNotBlank()
+            "openai" -> openAiApiKey().get().isNotBlank()
             "custom" -> openAiBaseUrl().get().isNotBlank()
             "cloud" -> geminiApiKey().get().isNotBlank()
             else -> geminiApiKey().get().isNotBlank() ||
                 openRouterApiKey().get().isNotBlank() ||
-                openAiApiKey().get().isNotBlank()
+                openAiApiKey().get().isNotBlank() ||
+                deepSeekApiKey().get().isNotBlank() ||
+                groqApiKey().get().isNotBlank()
         }
     }
 }

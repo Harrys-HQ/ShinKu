@@ -22,29 +22,30 @@ import cafe.adriel.voyager.core.model.rememberScreenModel
 import cafe.adriel.voyager.core.model.screenModelScope
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
-import com.shinku.reader.domain.manga.interactor.UpdateManga
-import com.shinku.reader.presentation.browse.components.BaseSourceItem
-import com.shinku.reader.presentation.browse.components.SourceIcon
-import com.shinku.reader.presentation.components.AppBar
-import com.shinku.reader.presentation.util.Screen
-import com.shinku.reader.ui.browse.migration.search.MigrateSearchScreen
-import kotlinx.collections.immutable.ImmutableList
-import kotlinx.collections.immutable.toImmutableList
-import kotlinx.coroutines.flow.update
 import com.shinku.reader.core.common.util.lang.launchIO
 import com.shinku.reader.domain.library.service.LibraryPreferences
 import com.shinku.reader.domain.manga.interactor.GetAllManga
 import com.shinku.reader.domain.manga.interactor.GetManga
+import com.shinku.reader.domain.manga.interactor.UpdateManga
 import com.shinku.reader.domain.manga.model.Manga
 import com.shinku.reader.domain.manga.model.MangaUpdate
 import com.shinku.reader.domain.source.model.StubSource
 import com.shinku.reader.domain.source.service.SourceManager
 import com.shinku.reader.i18n.MR
+import com.shinku.reader.presentation.browse.components.BaseSourceItem
+import com.shinku.reader.presentation.browse.components.SourceIcon
+import com.shinku.reader.presentation.components.AppBar
 import com.shinku.reader.presentation.core.components.ScrollbarLazyColumn
 import com.shinku.reader.presentation.core.components.material.Scaffold
 import com.shinku.reader.presentation.core.i18n.stringResource
 import com.shinku.reader.presentation.core.screens.EmptyScreen
 import com.shinku.reader.presentation.core.screens.LoadingScreen
+import com.shinku.reader.presentation.util.Screen
+import com.shinku.reader.ui.browse.migration.search.MigrateSearchScreen
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.update
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
@@ -146,6 +147,7 @@ private class FailedUpdatesMigrationModel(
     private val preferences: LibraryPreferences = Injekt.get(),
     private val getManga: GetManga = Injekt.get(),
     private val getAllManga: GetAllManga = Injekt.get(),
+    private val getLibraryManga: com.shinku.reader.domain.manga.interactor.GetLibraryManga = Injekt.get(),
     private val updateManga: com.shinku.reader.domain.manga.interactor.UpdateManga = Injekt.get(),
 ) : StateScreenModel<FailedUpdatesMigrationModel.State>(State()) {
 
@@ -155,12 +157,17 @@ private class FailedUpdatesMigrationModel(
 
     private fun loadFailedManga() {
         screenModelScope.launchIO {
-            val mangaList = getAllManga.await().filter { it.lastUpdateError }
-            mutableState.update {
-                it.copy(
-                    isLoading = false,
-                    items = mangaList.toImmutableList(),
-                )
+            getLibraryManga.subscribe().collectLatest { libraryList ->
+                val mangaList = libraryList
+                    .map { it.manga }
+                    .filter { it.lastUpdateError }
+                    .distinctBy { it.id }
+                mutableState.update {
+                    it.copy(
+                        isLoading = false,
+                        items = mangaList.toImmutableList(),
+                    )
+                }
             }
         }
     }

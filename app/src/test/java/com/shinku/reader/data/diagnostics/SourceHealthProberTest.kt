@@ -55,7 +55,10 @@ import kotlin.concurrent.thread
 @OptIn(ExperimentalCoroutinesApi::class)
 class SourceHealthProberTest {
 
-    private val json = Json { ignoreUnknownKeys = true; isLenient = true }
+    private val json = Json {
+        ignoreUnknownKeys = true
+        isLenient = true
+    }
     private val protoBuf = ProtoBuf
 
     @Test
@@ -348,6 +351,8 @@ class SourceHealthProberTest {
                 every { aiEngineProvider() } returns pref("custom")
                 every { openAiApiKey() } returns pref("test-key")
                 every { openAiModel() } returns pref("test-model")
+                every { customAiApiKey() } returns pref("test-key")
+                every { customAiModel() } returns pref("test-model")
                 every { openAiBaseUrl() } returns pref(origin)
                 every { geminiApiKey() } returns pref("")
                 every { geminiModel() } returns pref("auto")

@@ -58,6 +58,6 @@ class BangumiInterceptor(private val bangumi: Bangumi) : Interceptor {
             )
         }
 
-        bangumi.saveToken(oauth)
+        bangumi.saveToken(this.oauth)
     }
 }

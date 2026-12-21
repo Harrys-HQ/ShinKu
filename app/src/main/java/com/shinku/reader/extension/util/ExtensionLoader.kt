@@ -6,23 +6,23 @@ import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.content.pm.PackageInfoCompat
+import com.shinku.reader.core.common.util.system.logcat
 import com.shinku.reader.domain.diagnostics.ExtensionLoadFailureReason
 import com.shinku.reader.domain.extension.interactor.TrustExtension
 import com.shinku.reader.domain.source.service.SourcePreferences
 import com.shinku.reader.extension.model.Extension
 import com.shinku.reader.extension.model.LoadResult
-import eu.kanade.tachiyomi.source.CatalogueSource
-import eu.kanade.tachiyomi.source.Source
-import eu.kanade.tachiyomi.source.SourceFactory
 import com.shinku.reader.util.lang.Hash
 import com.shinku.reader.util.storage.copyAndSetReadOnlyTo
 import com.shinku.reader.util.system.ChildFirstPathClassLoader
+import eu.kanade.tachiyomi.source.CatalogueSource
+import eu.kanade.tachiyomi.source.Source
+import eu.kanade.tachiyomi.source.SourceFactory
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
 import logcat.LogPriority
-import com.shinku.reader.core.common.util.system.logcat
 import uy.kohesive.injekt.injectLazy
 import java.io.File
 import java.io.IOException
@@ -85,7 +85,8 @@ internal object ExtensionLoader {
                 return false
             }
 
-            if (!extensionSignatures.containsAll(getSignatures(currentExtension)!!)) {
+            val currentSignatures = getSignatures(currentExtension)
+            if (currentSignatures.isNullOrEmpty() || !extensionSignatures.containsAll(currentSignatures)) {
                 logcat(LogPriority.ERROR) { "Installed extension signature is not matched." }
                 return false
             }
@@ -448,7 +449,7 @@ internal object ExtensionLoader {
      */
     private fun getSignatures(pkgInfo: PackageInfo): List<String>? {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            val signingInfo = pkgInfo.signingInfo!!
+            val signingInfo = pkgInfo.signingInfo ?: return null
             if (signingInfo.hasMultipleSigners()) {
                 signingInfo.apkContentsSigners
             } else {

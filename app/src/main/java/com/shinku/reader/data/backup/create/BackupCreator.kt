@@ -64,20 +64,11 @@ class BackupCreator(
 
     suspend fun backup(uri: Uri, options: BackupOptions): String {
         var file: UniFile? = null
+        val autoBackupDir = if (isAutoBackup) UniFile.fromUri(context, uri) else null
         try {
             file = if (isAutoBackup) {
-                // Get dir of file and create
-                val dir = UniFile.fromUri(context, uri)
-
-                // Delete older backups
-                dir?.listFiles { _, filename -> FILENAME_REGEX.matches(filename) }
-                    .orEmpty()
-                    .sortedByDescending { it.name }
-                    .drop(MAX_AUTO_BACKUPS - 1)
-                    .forEach { it.delete() }
-
-                // Create new file to place backup
-                dir?.createFile(getFilename())
+                // Create new file to place backup; old auto-backups are pruned only after validation succeeds
+                autoBackupDir?.createFile(getFilename())
             } else {
                 UniFile.fromUri(context, uri)
             }
@@ -91,7 +82,7 @@ class BackupCreator(
             val mergedManga = getMergedManga.await()
             // SY <--
             val backupManga =
-                backupMangas(getFavorites.await() + nonFavoriteManga /* SY --> */ + mergedManga /* SY <-- */, options)
+                backupMangas((getFavorites.await() + nonFavoriteManga /* SY --> */ + mergedManga /* SY <-- */).distinctBy { it.id }, options)
 
             val backup = Backup(
                 backupManga = backupManga,
@@ -125,6 +116,11 @@ class BackupCreator(
 
             if (isAutoBackup) {
                 backupPreferences.lastAutoBackupTimestamp().set(Instant.now().toEpochMilli())
+                autoBackupDir?.listFiles { _, filename -> FILENAME_REGEX.matches(filename) }
+                    .orEmpty()
+                    .sortedByDescending { it.name }
+                    .drop(MAX_AUTO_BACKUPS)
+                    .forEach { it.delete() }
             }
 
             return fileUri.toString()

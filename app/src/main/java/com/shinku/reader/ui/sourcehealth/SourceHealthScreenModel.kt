@@ -29,6 +29,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.update
 import uy.kohesive.injekt.Injekt
@@ -45,7 +46,10 @@ class SourceHealthScreenModel(
     private val diagnosticsStore: DiagnosticsStore = Injekt.get(),
 ) : StateScreenModel<SourceHealthScreenState>(SourceHealthScreenState.Loading) {
 
+    @Suppress("ktlint:standard:backing-property-naming")
     private val _sortMode = MutableStateFlow(SourceHealthSort.Health)
+
+    @Suppress("ktlint:standard:backing-property-naming")
     private val _testingIds = MutableStateFlow<Set<Long>>(emptySet())
     private val singleProbeJobs = ConcurrentHashMap<Long, Job>()
 
@@ -105,6 +109,7 @@ class SourceHealthScreenModel(
         combine(extensionFlow, diagnosticFlow) { ext, diag ->
             buildState(ext, diag)
         }
+            .flowOn(kotlinx.coroutines.Dispatchers.Default)
             .launchIn(screenModelScope)
     }
 

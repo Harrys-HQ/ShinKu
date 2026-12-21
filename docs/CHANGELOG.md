@@ -1,5 +1,13 @@
 # ShinKu Changelog
 
+## 2.8.12 (2026-12-22)
+
+- **Guided View and reader stability.** Fixed Right-to-Left and Left-to-Right panel stepping and reading-order sorting, first/last-page panel navigation, `navigateToPan` conflicts, cached-page panel resets, TimSort panel-comparator crashes, `onImageLoadError` recursion crashes, `HttpPageLoader` duplicate page downloads, and `ArchivePageLoader` close races and subfolder collisions.
+- **Translation and OCR reliability.** Fixed permanent hangs on uncached online pages in `getPageStream`, recycled `ImageDecoder` and full-resolution bitmaps across all OCR and translation flows, and aligned Webtoon translation overlays on downsampled strips.
+- **Cloud sync and backups.** Guarded Google Drive sync against overwriting remote backups on read/decode errors, fixed `SyncManager` first-sync remote restore, non-manga-only syncs, and failure notifications, added WebDAV gzipped backup decoding, deduplicated merged manga in `BackupCreator`, delayed old auto-backup pruning until validation passes, and made `BackupRestorer` progress and error logging thread-safe.
+- **Downloads and updates.** Fixed chunked downloader source headers, HTTP 206 validation, off-by-one byte handling, stream cleanup, and `.tmp` cleanup before single-threaded fallback; fixed `DownloadCache.invalidateCache()` rescan suppression and lock-free read safety; and synchronized `UpdatesScreenModel` selection state.
+- **Stats, library, AI, trackers, and extensions.** Chunked large chapter-ID queries to prevent SQLite crashes in Reading Journey/Stats, fixed DST reading streaks, moved Stats and Source Health aggregation off the main thread, fixed Merged Manga Continue Reading and Smart Category category-edit rollbacks, fixed Feed category re-tap wipes, split per-provider AI credentials and models with `auto` fallback, fixed `ExtensionLoader` `signingInfo` NPE and `ExtensionManager` icon map thread safety, fixed AniList and Bangumi tracker interceptors, made Failed Updates and Dead Source Migration screens reactive, and fixed History tracker binding before category confirmation.
+
 ## 2.8.11 (2026-12-21)
 
 - **Reader decode and memory optimizations (#75).** Consolidated `TachiyomiImageDecoder` header checks into a single peek, added a single-strip AVIF/JXL fast path with safe bitmap cleanup, bound `ArchivePageLoader` coroutines to loader lifecycle without duplicate byte copies, and capped preload depth on low-RAM devices.

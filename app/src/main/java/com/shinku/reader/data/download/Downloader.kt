@@ -597,6 +597,7 @@ class Downloader(
                 chunkedDownload(page, download, tmpDir, filename, threads)
             } catch (e: Exception) {
                 logcat(LogPriority.ERROR, e) { "Chunked download failed for ${page.number}, falling back" }
+                tmpDir.findFile("$filename.tmp")?.delete()
                 downloadImageSingleThreaded(page, source, tmpDir, filename, dataSaver)
             }
         } else {
@@ -702,7 +703,11 @@ class Downloader(
         val downloadId = download.chapter.id
 
         // 1. Check for range support
-        val headRequest = Request.Builder().url(url).head().build()
+        val headRequest = Request.Builder()
+            .url(url)
+            .headers(source.headers)
+            .head()
+            .build()
         val headResponse = client.newCall(headRequest).awaitSuccess()
         val contentLength = headResponse.header("Content-Length")?.toLong() ?: -1L
         val acceptRanges = headResponse.header("Accept-Ranges") == "bytes"
@@ -753,64 +758,72 @@ class Downloader(
             chunks.filter { !it.isComplete }.map { chunk ->
                 async(Dispatchers.IO) {
                     val actualStart = chunk.startByte + chunk.bytesDownloaded
-                    if (actualStart >= chunk.endByte) return@async
+                    if (actualStart > chunk.endByte) return@async
 
                     val request = Request.Builder()
                         .url(url)
+                        .headers(source.headers)
                         .addHeader("Range", "bytes=$actualStart-${chunk.endByte}")
                         .build()
 
                     client.newCall(request).awaitSuccess().use { res ->
-                        if (!res.isSuccessful) throw Exception("Chunk ${chunk.index} failed: ${res.code}")
+                        if (res.code != 206) throw Exception("Chunk ${chunk.index} expected 206 Partial Content, got ${res.code}")
 
                         file.openFileDescriptor(context, "rw").use { pfd ->
-                            val outStream = FileOutputStream(pfd.fileDescriptor)
-                            val channel = outStream.channel
-                            channel.position(actualStart)
+                            FileOutputStream(pfd.fileDescriptor).use { outStream ->
+                                val channel = outStream.channel
+                                channel.position(actualStart)
 
-                            val sourceBuffer = res.body.source()
-                            val buffer = ByteArray(8192)
-                            var bytesRead: Int
-                            var downloadedInThisSession = 0L
+                                val sourceBuffer = res.body.source()
+                                val buffer = ByteArray(8192)
+                                var bytesRead: Int
+                                var downloadedInThisSession = 0L
+                                var bytesSincePersist = 0L
 
-                            while (sourceBuffer.read(buffer).also { bytesRead = it } != -1) {
-                                channel.write(java.nio.ByteBuffer.wrap(buffer, 0, bytesRead))
-                                downloadedInThisSession += bytesRead
-                                val totalChunkDownloaded = chunk.bytesDownloaded + downloadedInThisSession
-                                progressMap[chunk.index] = totalChunkDownloaded
+                                while (sourceBuffer.read(buffer).also { bytesRead = it } != -1) {
+                                    val byteBuf = java.nio.ByteBuffer.wrap(buffer, 0, bytesRead)
+                                    while (byteBuf.hasRemaining()) {
+                                        channel.write(byteBuf)
+                                    }
+                                    downloadedInThisSession += bytesRead
+                                    bytesSincePersist += bytesRead
+                                    val totalChunkDownloaded = chunk.bytesDownloaded + downloadedInThisSession
+                                    progressMap[chunk.index] = totalChunkDownloaded
 
-                                // Update total progress
-                                val totalDownloaded = progressMap.values.sum()
-                                page.progress = (totalDownloaded * 100 / contentLength).toInt()
+                                    // Update total progress
+                                    val totalDownloaded = progressMap.values.sum()
+                                    page.progress = (totalDownloaded * 100 / contentLength).toInt()
 
-                                // Persist chunk progress periodically
-                                if (downloadedInThisSession % (1024 * 100) == 0L) { // Every 100KB
-                                    handler.await {
-                                        download_progressQueries.updateChunkProgress(
-                                            pageUrl = url,
-                                            chunkIndex = chunk.index.toLong(),
-                                            downloadId = downloadId,
-                                            startByte = chunk.startByte,
-                                            endByte = chunk.endByte,
-                                            bytesDownloaded = totalChunkDownloaded,
-                                            isComplete = if (totalChunkDownloaded >= (chunk.endByte - chunk.startByte + 1)) 1L else 0L,
-                                        )
+                                    // Persist chunk progress periodically
+                                    if (bytesSincePersist >= 1024 * 100) { // Every 100KB
+                                        bytesSincePersist = 0L
+                                        handler.await {
+                                            download_progressQueries.updateChunkProgress(
+                                                pageUrl = url,
+                                                chunkIndex = chunk.index.toLong(),
+                                                downloadId = downloadId,
+                                                startByte = chunk.startByte,
+                                                endByte = chunk.endByte,
+                                                bytesDownloaded = totalChunkDownloaded,
+                                                isComplete = if (totalChunkDownloaded >= (chunk.endByte - chunk.startByte + 1)) 1L else 0L,
+                                            )
+                                        }
                                     }
                                 }
-                            }
 
-                            // Final chunk update
-                            val finalChunkDownloaded = chunk.bytesDownloaded + downloadedInThisSession
-                            handler.await {
-                                download_progressQueries.updateChunkProgress(
-                                    pageUrl = url,
-                                    chunkIndex = chunk.index.toLong(),
-                                    downloadId = downloadId,
-                                    startByte = chunk.startByte,
-                                    endByte = chunk.endByte,
-                                    bytesDownloaded = finalChunkDownloaded,
-                                    isComplete = 1L,
-                                )
+                                // Final chunk update
+                                val finalChunkDownloaded = chunk.bytesDownloaded + downloadedInThisSession
+                                handler.await {
+                                    download_progressQueries.updateChunkProgress(
+                                        pageUrl = url,
+                                        chunkIndex = chunk.index.toLong(),
+                                        downloadId = downloadId,
+                                        startByte = chunk.startByte,
+                                        endByte = chunk.endByte,
+                                        bytesDownloaded = finalChunkDownloaded,
+                                        isComplete = 1L,
+                                    )
+                                }
                             }
                         }
                     }

@@ -6,19 +6,34 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import cafe.adriel.voyager.core.model.StateScreenModel
 import cafe.adriel.voyager.core.model.screenModelScope
+import com.shinku.reader.core.common.util.lang.launchIO
+import com.shinku.reader.core.common.util.lang.launchNonCancellable
+import com.shinku.reader.core.common.util.system.logcat
 import com.shinku.reader.core.preference.asState
 import com.shinku.reader.core.util.addOrRemove
-import com.shinku.reader.domain.chapter.interactor.SetReadStatus
-import com.shinku.reader.presentation.manga.components.ChapterDownloadAction
-import com.shinku.reader.presentation.updates.UpdatesUiModel
 import com.shinku.reader.data.download.DownloadCache
 import com.shinku.reader.data.download.DownloadManager
 import com.shinku.reader.data.download.model.Download
 import com.shinku.reader.data.library.LibraryUpdateJob
-import com.shinku.reader.ui.reader.setting.ReaderPreferences
-import com.shinku.reader.util.lang.toLocalDate
+import com.shinku.reader.domain.chapter.interactor.GetChapter
+import com.shinku.reader.domain.chapter.interactor.SetReadStatus
+import com.shinku.reader.domain.chapter.interactor.UpdateChapter
+import com.shinku.reader.domain.chapter.model.ChapterUpdate
+import com.shinku.reader.domain.library.service.LibraryPreferences
+import com.shinku.reader.domain.manga.interactor.GetManga
+import com.shinku.reader.domain.manga.interactor.GetMergeGroupMemberships
+import com.shinku.reader.domain.source.service.SourceManager
+import com.shinku.reader.domain.track.interactor.GetTracks
+import com.shinku.reader.domain.updates.interactor.GetUpdates
+import com.shinku.reader.domain.updates.model.UpdatesWithRelations
 import com.shinku.reader.exh.source.EH_SOURCE_ID
 import com.shinku.reader.exh.source.EXH_SOURCE_ID
+import com.shinku.reader.presentation.manga.components.ChapterDownloadAction
+import com.shinku.reader.presentation.updates.UpdatesUiModel
+import com.shinku.reader.ui.library.LibraryDuplicateScanner
+import com.shinku.reader.ui.library.seriesIdentities
+import com.shinku.reader.ui.reader.setting.ReaderPreferences
+import com.shinku.reader.util.lang.toLocalDate
 import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.mutate
 import kotlinx.collections.immutable.persistentListOf
@@ -34,21 +49,6 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import logcat.LogPriority
-import com.shinku.reader.core.common.util.lang.launchIO
-import com.shinku.reader.core.common.util.lang.launchNonCancellable
-import com.shinku.reader.core.common.util.system.logcat
-import com.shinku.reader.domain.chapter.interactor.GetChapter
-import com.shinku.reader.domain.chapter.interactor.UpdateChapter
-import com.shinku.reader.domain.chapter.model.ChapterUpdate
-import com.shinku.reader.domain.library.service.LibraryPreferences
-import com.shinku.reader.domain.manga.interactor.GetManga
-import com.shinku.reader.domain.manga.interactor.GetMergeGroupMemberships
-import com.shinku.reader.domain.track.interactor.GetTracks
-import com.shinku.reader.domain.source.service.SourceManager
-import com.shinku.reader.domain.updates.interactor.GetUpdates
-import com.shinku.reader.domain.updates.model.UpdatesWithRelations
-import com.shinku.reader.ui.library.LibraryDuplicateScanner
-import com.shinku.reader.ui.library.seriesIdentities
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.time.ZonedDateTime
@@ -125,6 +125,7 @@ class UpdatesScreenModel(
 
     private fun List<UpdatesWithRelations>.toUpdateItems(): PersistentList<UpdatesItem> {
         val queuedDownloads = downloadManager.getQueuedDownloadsByChapterId()
+        val selectedIdsSnapshot = synchronized(selectedChapterIds) { selectedChapterIds.toHashSet() }
         return this
             .map { update ->
                 val activeDownload = queuedDownloads[update.chapterId]
@@ -146,7 +147,7 @@ class UpdatesScreenModel(
                     update = update,
                     downloadStateProvider = { downloadState },
                     downloadProgressProvider = { activeDownload?.progress ?: 0 },
-                    selected = update.chapterId in selectedChapterIds,
+                    selected = update.chapterId in selectedIdsSnapshot,
                 )
             }
             .toPersistentList()
@@ -306,7 +307,9 @@ class UpdatesScreenModel(
 
                 val firstSelection = none { it.selected }
                 set(selectedIndex, selectedItem.copy(selected = selected))
-                selectedChapterIds.addOrRemove(item.update.chapterId, selected)
+                synchronized(selectedChapterIds) {
+                    selectedChapterIds.addOrRemove(item.update.chapterId, selected)
+                }
 
                 if (selected && userSelected && fromLongPress) {
                     if (firstSelection) {
@@ -329,7 +332,9 @@ class UpdatesScreenModel(
                         range.forEach {
                             val inbetweenItem = get(it)
                             if (!inbetweenItem.selected) {
-                                selectedChapterIds.add(inbetweenItem.update.chapterId)
+                                synchronized(selectedChapterIds) {
+                                    selectedChapterIds.add(inbetweenItem.update.chapterId)
+                                }
                                 set(it, inbetweenItem.copy(selected = true))
                             }
                         }
@@ -356,9 +361,11 @@ class UpdatesScreenModel(
 
     fun toggleAllSelection(selected: Boolean) {
         mutableState.update { state ->
-            val newItems = state.items.map {
-                selectedChapterIds.addOrRemove(it.update.chapterId, selected)
-                it.copy(selected = selected)
+            val newItems = synchronized(selectedChapterIds) {
+                state.items.map {
+                    selectedChapterIds.addOrRemove(it.update.chapterId, selected)
+                    it.copy(selected = selected)
+                }
             }
             state.copy(items = newItems.toPersistentList())
         }
@@ -369,9 +376,11 @@ class UpdatesScreenModel(
 
     fun invertSelection() {
         mutableState.update { state ->
-            val newItems = state.items.map {
-                selectedChapterIds.addOrRemove(it.update.chapterId, !it.selected)
-                it.copy(selected = !it.selected)
+            val newItems = synchronized(selectedChapterIds) {
+                state.items.map {
+                    selectedChapterIds.addOrRemove(it.update.chapterId, !it.selected)
+                    it.copy(selected = !it.selected)
+                }
             }
             state.copy(items = newItems.toPersistentList())
         }

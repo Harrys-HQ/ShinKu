@@ -1,5 +1,6 @@
 package com.shinku.reader.domain.history.interactor
 
+import com.shinku.reader.domain.chapter.repository.ChapterRepository
 import com.shinku.reader.domain.history.model.Badge
 import com.shinku.reader.domain.history.model.BadgeCategory
 import com.shinku.reader.domain.history.model.BadgeTier
@@ -7,7 +8,6 @@ import com.shinku.reader.domain.history.model.SanctuaryLevelInfo
 import com.shinku.reader.domain.history.model.SanctuaryXpEngine
 import com.shinku.reader.domain.history.repository.HistoryRepository
 import com.shinku.reader.domain.manga.repository.MangaRepository
-import com.shinku.reader.domain.chapter.repository.ChapterRepository
 import uy.kohesive.injekt.api.get
 import java.util.Calendar
 import java.util.Date
@@ -41,7 +41,7 @@ class GetReadingStats(
     ): ReadingStats {
         val history = historyRepository.getAllHistory()
         val totalDuration = history.sumOf { it.readDuration }
-        
+
         // Calculate Streaks
         val readDates = history.mapNotNull { it.readAt }
             .map { truncateDate(it) }
@@ -52,8 +52,14 @@ class GetReadingStats(
         var currentStreak = 0
         var shieldProtectedDays = 0
         if (readDates.isNotEmpty()) {
-            val yesterday = Date(todayDate.time - TimeUnit.DAYS.toMillis(1))
-            val twoDaysAgo = Date(todayDate.time - TimeUnit.DAYS.toMillis(2))
+            val yesterday = Calendar.getInstance().apply {
+                time = todayDate
+                add(Calendar.DAY_OF_YEAR, -1)
+            }.time
+            val twoDaysAgo = Calendar.getInstance().apply {
+                time = todayDate
+                add(Calendar.DAY_OF_YEAR, -2)
+            }.time
 
             if (readDates[0] == todayDate || readDates[0] == yesterday || readDates[0] == twoDaysAgo) {
                 if (readDates[0] == twoDaysAgo) {
@@ -63,7 +69,9 @@ class GetReadingStats(
                 for (i in 0 until readDates.size - 1) {
                     val current = readDates[i]
                     val next = readDates[i + 1]
-                    val diffDays = TimeUnit.MILLISECONDS.toDays(current.time - next.time)
+                    val diffDays = kotlin.math.round(
+                        (current.time - next.time).toDouble() / TimeUnit.DAYS.toMillis(1),
+                    ).toLong()
                     if (diffDays <= 1L) {
                         currentStreak++
                     } else if (diffDays == 2L && shieldProtectedDays < (1 + currentStreak / 7)) {
@@ -80,7 +88,7 @@ class GetReadingStats(
         // Stats Breakdown
         val allManga = mangaRepository.getAll().associateBy { it.id }
         val allChapters = chapterRepository.getChaptersByIds(history.map { it.chapterId }).associateBy { it.id }
-        
+
         val genreDuration = mutableMapOf<String, Long>()
         val authorDuration = mutableMapOf<String, Long>()
         val genreReadCount = mutableMapOf<String, Int>()
@@ -103,7 +111,7 @@ class GetReadingStats(
         history.forEach { entry ->
             val mangaId = allChapters[entry.chapterId]?.mangaId
             val manga = allManga[mangaId]
-            
+
             // Genres
             manga?.genre?.forEach { genre ->
                 genreDuration[genre] = (genreDuration[genre] ?: 0L) + entry.readDuration
@@ -131,7 +139,7 @@ class GetReadingStats(
                 val dayOfWeek = calendar.get(Calendar.DAY_OF_WEEK)
 
                 timeOfDayHistory[hour] = (timeOfDayHistory[hour] ?: 0L) + entry.readDuration
-                
+
                 if (hour >= 23 || hour <= 4) {
                     nightOwlDuration += entry.readDuration
                 } else if (hour in 5..9) {
@@ -146,7 +154,7 @@ class GetReadingStats(
 
                 val dateKey = truncateDate(readAt)
                 dailyDurations[dateKey] = (dailyDurations[dateKey] ?: 0L) + entry.readDuration
-                
+
                 val chapter = allChapters[entry.chapterId]
                 val pages = if (chapter?.read == true) {
                     if (chapter.lastPageRead > 0) chapter.lastPageRead else 20L

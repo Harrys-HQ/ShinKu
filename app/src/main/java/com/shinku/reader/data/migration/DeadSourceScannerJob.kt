@@ -10,15 +10,15 @@ import androidx.work.ForegroundInfo
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkerParameters
 import com.shinku.reader.R
-import com.shinku.reader.data.notification.Notifications
-import com.shinku.reader.util.system.setForegroundSafely
-import com.shinku.reader.util.system.workManager
 import com.shinku.reader.core.common.i18n.stringResource
+import com.shinku.reader.data.notification.Notifications
 import com.shinku.reader.domain.library.service.LibraryPreferences
 import com.shinku.reader.domain.manga.interactor.GetLibraryManga
 import com.shinku.reader.domain.source.model.StubSource
 import com.shinku.reader.domain.source.service.SourceManager
 import com.shinku.reader.i18n.MR
+import com.shinku.reader.util.system.setForegroundSafely
+import com.shinku.reader.util.system.workManager
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
@@ -46,7 +46,10 @@ class DeadSourceScannerJob(private val context: Context, workerParams: WorkerPar
 
             distinctSources.forEachIndexed { index, sourceId ->
                 val source = sourceManager.getOrStub(sourceId)
-                if (source is StubSource && source.id != 1L) {
+                if (source is StubSource &&
+                    source.id != eu.kanade.tachiyomi.source.local.LocalSource.ID &&
+                    source.id != com.shinku.reader.exh.source.MERGED_SOURCE_ID
+                ) {
                     deadSourceIds.add(sourceId.toString())
                 }
                 updateProgress(index + 1, total)
@@ -56,6 +59,9 @@ class DeadSourceScannerJob(private val context: Context, workerParams: WorkerPar
             Result.success()
         } catch (e: Exception) {
             Result.failure()
+        } finally {
+            androidx.core.app.NotificationManagerCompat.from(context)
+                .cancel(Notifications.ID_LIBRARY_PROGRESS)
         }
     }
 

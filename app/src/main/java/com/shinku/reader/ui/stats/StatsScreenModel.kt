@@ -53,78 +53,78 @@ class StatsScreenModel(
         // SY -->
         _allRead.onEach { allRead ->
             mutableState.update { StatsScreenState.Loading }
-            val libraryManga = getLibraryManga.await() + if (allRead) {
-                getReadMangaNotInLibraryView.await()
-            } else {
-                emptyList()
-            }
-            // SY <--
+            val nextState = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                val libraryManga = getLibraryManga.await() + if (allRead) {
+                    getReadMangaNotInLibraryView.await()
+                } else {
+                    emptyList()
+                }
+                // SY <--
 
-            val distinctLibraryManga = libraryManga.fastDistinctBy { it.id }
+                val distinctLibraryManga = libraryManga.fastDistinctBy { it.id }
 
-            val mangaTrackMap = getMangaTrackMap(distinctLibraryManga)
-            val scoredMangaTrackerMap = getScoredMangaTrackMap(mangaTrackMap)
+                val mangaTrackMap = getMangaTrackMap(distinctLibraryManga)
+                val scoredMangaTrackerMap = getScoredMangaTrackMap(mangaTrackMap)
 
-            val meanScore = getTrackMeanScore(scoredMangaTrackerMap)
+                val meanScore = getTrackMeanScore(scoredMangaTrackerMap)
 
-            val overviewStatData = StatsData.Overview(
-                libraryMangaCount = distinctLibraryManga.size,
-                completedMangaCount = distinctLibraryManga.count {
-                    (it.manga.status.toInt() == SManga.COMPLETED || it.manga.status.toInt() == SManga.PUBLISHING_FINISHED) && it.unreadCount == 0L
-                },
-                totalReadDuration = getTotalReadDuration.await(),
-            )
+                val overviewStatData = StatsData.Overview(
+                    libraryMangaCount = distinctLibraryManga.size,
+                    completedMangaCount = distinctLibraryManga.count {
+                        (it.manga.status.toInt() == SManga.COMPLETED || it.manga.status.toInt() == SManga.PUBLISHING_FINISHED) && it.unreadCount == 0L
+                    },
+                    totalReadDuration = getTotalReadDuration.await(),
+                )
 
-            val titlesStatData = StatsData.Titles(
-                globalUpdateItemCount = getGlobalUpdateItemCount(libraryManga),
-                startedMangaCount = distinctLibraryManga.count { it.hasStarted },
-                localMangaCount = distinctLibraryManga.count { it.manga.isLocal() },
-            )
+                val titlesStatData = StatsData.Titles(
+                    globalUpdateItemCount = getGlobalUpdateItemCount(libraryManga),
+                    startedMangaCount = distinctLibraryManga.count { it.hasStarted },
+                    localMangaCount = distinctLibraryManga.count { it.manga.isLocal() },
+                )
 
-            val chaptersStatData = StatsData.Chapters(
-                totalChapterCount = distinctLibraryManga.sumOf { it.totalChapters }.toInt(),
-                readChapterCount = distinctLibraryManga.sumOf { it.readCount }.toInt(),
-                downloadCount = downloadManager.getDownloadCount(),
-            )
+                val chaptersStatData = StatsData.Chapters(
+                    totalChapterCount = distinctLibraryManga.sumOf { it.totalChapters }.toInt(),
+                    readChapterCount = distinctLibraryManga.sumOf { it.readCount }.toInt(),
+                    downloadCount = downloadManager.getDownloadCount(),
+                )
 
-            val trackersStatData = StatsData.Trackers(
-                trackedTitleCount = mangaTrackMap.count { it.value.isNotEmpty() },
-                meanScore = meanScore,
-                trackerCount = loggedInTrackers.size,
-            )
+                val trackersStatData = StatsData.Trackers(
+                    trackedTitleCount = mangaTrackMap.count { it.value.isNotEmpty() },
+                    meanScore = meanScore,
+                    trackerCount = loggedInTrackers.size,
+                )
 
-            // SY -->
-            val readingStats = getReadingStats.await(
-                libraryMangaCount = overviewStatData.libraryMangaCount,
-                completedMangaCount = overviewStatData.completedMangaCount,
-                trackedTitleCount = trackersStatData.trackedTitleCount,
-                trackerCount = trackersStatData.trackerCount,
-                readChapterCount = chaptersStatData.readChapterCount,
-            )
-            val streaksStatData = StatsData.Streaks(
-                currentStreak = readingStats.currentStreak,
-            )
-            val genresStatData = StatsData.Genres(
-                topGenres = readingStats.bestGenres,
-            )
-            val authorsStatData = StatsData.Authors(
-                topAuthors = readingStats.bestAuthors,
-            )
-            val timeStatData = StatsData.TimeStats(
-                timeOfDayHistory = readingStats.timeOfDayHistory,
-                dailyHistory = readingStats.dailyHistory,
-            )
-            val velocityStatData = StatsData.VelocityStats(
-                averageVelocity = readingStats.averageVelocity,
-                dailyVelocity = readingStats.dailyVelocity,
-            )
-            val milestonesStatData = StatsData.Milestones(
-                badges = readingStats.badges,
-                levelInfo = readingStats.levelInfo,
-            )
-            // SY <--
+                // SY -->
+                val readingStats = getReadingStats.await(
+                    libraryMangaCount = overviewStatData.libraryMangaCount,
+                    completedMangaCount = overviewStatData.completedMangaCount,
+                    trackedTitleCount = trackersStatData.trackedTitleCount,
+                    trackerCount = trackersStatData.trackerCount,
+                    readChapterCount = chaptersStatData.readChapterCount,
+                )
+                val streaksStatData = StatsData.Streaks(
+                    currentStreak = readingStats.currentStreak,
+                )
+                val genresStatData = StatsData.Genres(
+                    topGenres = readingStats.bestGenres,
+                )
+                val authorsStatData = StatsData.Authors(
+                    topAuthors = readingStats.bestAuthors,
+                )
+                val timeStatData = StatsData.TimeStats(
+                    timeOfDayHistory = readingStats.timeOfDayHistory,
+                    dailyHistory = readingStats.dailyHistory,
+                )
+                val velocityStatData = StatsData.VelocityStats(
+                    averageVelocity = readingStats.averageVelocity,
+                    dailyVelocity = readingStats.dailyVelocity,
+                )
+                val milestonesStatData = StatsData.Milestones(
+                    badges = readingStats.badges,
+                    levelInfo = readingStats.levelInfo,
+                )
+                // SY <--
 
-            mutableState.update {
                 StatsScreenState.Success(
                     overview = overviewStatData,
                     titles = titlesStatData,
@@ -140,6 +140,7 @@ class StatsScreenModel(
                     // SY <--
                 )
             }
+            mutableState.update { nextState }
             // SY -->
         }.launchIn(screenModelScope)
         // SY <--
@@ -156,11 +157,13 @@ class StatsScreenModel(
             included && !excluded
         }
             .fastCountNot {
-                (MANGA_NON_COMPLETED in updateRestrictions && (
-                    it.manga.status.toInt() == SManga.COMPLETED ||
-                    it.manga.status.toInt() == SManga.PUBLISHING_FINISHED ||
-                    it.manga.status.toInt() == SManga.CANCELLED
-                )) ||
+                (
+                    MANGA_NON_COMPLETED in updateRestrictions && (
+                        it.manga.status.toInt() == SManga.COMPLETED ||
+                            it.manga.status.toInt() == SManga.PUBLISHING_FINISHED ||
+                            it.manga.status.toInt() == SManga.CANCELLED
+                        )
+                    ) ||
                     (MANGA_HAS_UNREAD in updateRestrictions && it.unreadCount != 0L) ||
                     (MANGA_NON_READ in updateRestrictions && it.totalChapters > 0 && !it.hasStarted)
             }

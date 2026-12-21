@@ -140,8 +140,8 @@ class SyncManager(
         val remoteBackup = syncService?.doSync(syncData)
 
         if (remoteBackup == null) {
-            logcat(LogPriority.DEBUG) { "Skip restore due to network issues" }
-            // should we call showSyncError?
+            logcat(LogPriority.DEBUG) { "Skip restore due to sync failure or network issues" }
+            notifier.showSyncError("Sync failed. Check your connection and sync settings.")
             return
         }
 
@@ -156,14 +156,6 @@ class SyncManager(
         // Stop the sync early if the remote backup is null or empty
         if (remoteBackup.backupManga.size == 0) {
             notifier.showSyncError("No data found on remote server.")
-            return
-        }
-
-        // Check if it's first sync based on lastSyncTimestamp
-        if (syncPreferences.lastSyncTimestamp().get() == 0L && databaseManga.isNotEmpty()) {
-            // It's first sync no need to restore data. (just update remote data)
-            markSyncCompleted()
-            notifier.showSyncSuccess("Updated remote data successfully")
             return
         }
 
@@ -184,8 +176,15 @@ class SyncManager(
             // SY <--
         )
 
-        // It's local sync no need to restore data. (just update remote data)
-        if (filteredFavorites.isEmpty()) {
+        val hasNonMangaData =
+            (syncOptions.categories && newSyncData.backupCategories.isNotEmpty()) ||
+                (syncOptions.appSettings && newSyncData.backupPreferences.isNotEmpty()) ||
+                (syncOptions.sourceSettings && newSyncData.backupSourcePreferences.isNotEmpty()) ||
+                (syncOptions.extensionRepoSettings && newSyncData.backupExtensionRepo.isNotEmpty()) ||
+                (syncOptions.savedSearches && newSyncData.backupSavedSearches.isNotEmpty())
+
+        // Nothing new to restore locally
+        if (filteredFavorites.isEmpty() && !hasNonMangaData) {
             // update the sync timestamp
             markSyncCompleted()
             notifier.showSyncSuccess("Sync completed successfully")

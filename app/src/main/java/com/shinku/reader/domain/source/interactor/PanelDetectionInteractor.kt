@@ -10,9 +10,9 @@ class PanelDetectionInteractor {
 
     private val detector = PanelDetector()
 
-    suspend fun detectPanels(bitmap: Bitmap): List<RectF> = withContext(Dispatchers.Default) {
+    suspend fun detectPanels(bitmap: Bitmap, isRtl: Boolean = true): List<RectF> = withContext(Dispatchers.Default) {
         try {
-            detector.detect(bitmap)
+            detector.detect(bitmap, isRtl)
         } catch (e: Exception) {
             emptyList()
         }

@@ -365,10 +365,21 @@ abstract class PagerViewer(val activity: ReaderActivity) : Viewer {
             }
     }
 
+    protected fun tryMoveNextPanel(): Boolean {
+        val holder = (currentPage as? ReaderPage)?.let(::getPageHolder) ?: return false
+        return activity.viewModel.readerPreferences.guidedView().get() && holder.moveToNextPanel()
+    }
+
+    protected fun tryMovePreviousPanel(): Boolean {
+        val holder = (currentPage as? ReaderPage)?.let(::getPageHolder) ?: return false
+        return activity.viewModel.readerPreferences.guidedView().get() && holder.moveToPreviousPanel()
+    }
+
     /**
      * Moves to the next page.
      */
     open fun moveToNext() {
+        if (tryMoveNextPanel()) return
         moveRight()
     }
 
@@ -376,6 +387,7 @@ abstract class PagerViewer(val activity: ReaderActivity) : Viewer {
      * Moves to the previous page.
      */
     open fun moveToPrevious() {
+        if (tryMovePreviousPanel()) return
         moveLeft()
     }
 
@@ -385,14 +397,10 @@ abstract class PagerViewer(val activity: ReaderActivity) : Viewer {
     protected open fun moveRight() {
         if (pager.currentItem != adapter.count - 1) {
             val holder = (currentPage as? ReaderPage)?.let(::getPageHolder)
-            if (holder != null) {
-                if (activity.viewModel.readerPreferences.guidedView().get() && holder.moveToNextPanel()) {
-                    return
-                }
-                if (config.navigateToPan && holder.canPanRight()) {
-                    holder.panRight()
-                    return
-                }
+            val isGuidedView = activity.viewModel.readerPreferences.guidedView().get()
+            if (holder != null && !isGuidedView && config.navigateToPan && holder.canPanRight()) {
+                holder.panRight()
+                return
             }
             pager.setCurrentItem(pager.currentItem + 1, config.usePageTransitions)
         }
@@ -404,14 +412,10 @@ abstract class PagerViewer(val activity: ReaderActivity) : Viewer {
     protected open fun moveLeft() {
         if (pager.currentItem != 0) {
             val holder = (currentPage as? ReaderPage)?.let(::getPageHolder)
-            if (holder != null) {
-                if (activity.viewModel.readerPreferences.guidedView().get() && holder.moveToPreviousPanel()) {
-                    return
-                }
-                if (config.navigateToPan && holder.canPanLeft()) {
-                    holder.panLeft()
-                    return
-                }
+            val isGuidedView = activity.viewModel.readerPreferences.guidedView().get()
+            if (holder != null && !isGuidedView && config.navigateToPan && holder.canPanLeft()) {
+                holder.panLeft()
+                return
             }
             pager.setCurrentItem(pager.currentItem - 1, config.usePageTransitions)
         }

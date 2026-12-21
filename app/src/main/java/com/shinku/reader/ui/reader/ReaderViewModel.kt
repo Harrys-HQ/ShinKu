@@ -26,6 +26,8 @@ import com.shinku.reader.data.database.models.toDomainChapter
 import com.shinku.reader.data.download.DownloadManager
 import com.shinku.reader.data.download.DownloadProvider
 import com.shinku.reader.data.download.model.Download
+import com.shinku.reader.data.notification.WebhookEvent
+import com.shinku.reader.data.notification.WebhookNotifications
 import com.shinku.reader.data.saver.Image
 import com.shinku.reader.data.saver.ImageSaver
 import com.shinku.reader.data.saver.Location
@@ -46,8 +48,6 @@ import com.shinku.reader.domain.history.model.HistoryUpdate
 import com.shinku.reader.domain.library.service.LibraryPreferences
 import com.shinku.reader.domain.manga.interactor.GetFlatMetadataById
 import com.shinku.reader.domain.manga.interactor.GetManga
-import com.shinku.reader.data.notification.WebhookEvent
-import com.shinku.reader.data.notification.WebhookNotifications
 import com.shinku.reader.domain.manga.interactor.GetMergedMangaById
 import com.shinku.reader.domain.manga.interactor.GetMergedReferencesById
 import com.shinku.reader.domain.manga.interactor.SetMangaViewerFlags
@@ -55,8 +55,8 @@ import com.shinku.reader.domain.manga.model.Manga
 import com.shinku.reader.domain.manga.model.readerOrientation
 import com.shinku.reader.domain.manga.model.readingMode
 import com.shinku.reader.domain.manga.model.toSManga
-import com.shinku.reader.domain.source.interactor.GetIncognitoState
 import com.shinku.reader.domain.source.interactor.GeminiVibeSearch
+import com.shinku.reader.domain.source.interactor.GetIncognitoState
 import com.shinku.reader.domain.source.interactor.RemoteAiContext
 import com.shinku.reader.domain.source.interactor.RemoteAiPrompt
 import com.shinku.reader.domain.source.interactor.TranslationGlossary
@@ -73,6 +73,7 @@ import com.shinku.reader.exh.source.getMainSource
 import com.shinku.reader.exh.source.isEhBasedManga
 import com.shinku.reader.exh.util.defaultReaderType
 import com.shinku.reader.exh.util.mangaType
+import com.shinku.reader.i18n.MR
 import com.shinku.reader.i18n.sy.SYMR
 import com.shinku.reader.ui.reader.chapter.ReaderChapterItem
 import com.shinku.reader.ui.reader.loader.ChapterLoader
@@ -107,10 +108,6 @@ import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.source.online.MetadataSource
 import eu.kanade.tachiyomi.source.online.all.MergedSource
-import com.shinku.reader.i18n.MR
-import java.io.IOException
-import java.io.InputStream
-import java.security.MessageDigest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -137,6 +134,9 @@ import logcat.LogPriority
 import tachiyomi.decoder.ImageDecoder
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
+import java.io.IOException
+import java.io.InputStream
+import java.security.MessageDigest
 import java.time.Instant
 import java.util.Date
 
@@ -1815,8 +1815,9 @@ class ReaderViewModel(
                         return@launchIO
                     }
                 }
-                val bitmap = ImageDecoder.newInstance(stream())?.decode() ?: throw Exception("Failed to decode image")
-                val (key, translatedBlocks) = translateBitmap(bitmap, profile)
+                val (key, translatedBlocks) = decodeBitmapUse(stream) { bitmap ->
+                    translateBitmap(bitmap, profile)
+                } ?: throw Exception("Failed to decode image")
 
                 kotlinx.coroutines.currentCoroutineContext().ensureActive()
                 if (translatedBlocks.isEmpty()) {
@@ -1919,7 +1920,6 @@ class ReaderViewModel(
         throw ReaderTranslationFailure(inputs.joinToString("\n") { it.text })
     }
 
-
     private fun deduplicateTranslatedBlocks(blocks: List<TranslatedBlock>): List<TranslatedBlock> {
         val result = mutableListOf<TranslatedBlock>()
         val sorted = blocks.sortedByDescending {
@@ -1993,8 +1993,9 @@ class ReaderViewModel(
                         eventChannel.trySend(Event.TranslationOverlayReady(targetPage))
                     }
                     if (profile.cloudOnly) continue
-                    val bitmap = ImageDecoder.newInstance(stream())?.decode() ?: continue
-                    val (key, blocks) = translateBitmap(bitmap, profile, localOnly = true)
+                    val (key, blocks) = decodeBitmapUse(stream) { bitmap ->
+                        translateBitmap(bitmap, profile, localOnly = true)
+                    } ?: continue
                     kotlinx.coroutines.currentCoroutineContext().ensureActive()
                     targetPage.showTranslationBlocks(profile, key, blocks, shinkuPreferences.liveTranslation().get(), identity)
                     TranslationCache.put(chapterId, targetPage.index, key, blocks, identity)
@@ -2107,9 +2108,11 @@ class ReaderViewModel(
                         eventChannel.send(Event.TranslationOverlayReady(page))
                         continue
                     }
-                    val bitmap = ImageDecoder.newInstance(stream())?.decode()
-                    if (bitmap != null) {
-                        val (key, blocks) = translateBitmap(bitmap, profile)
+                    val result = decodeBitmapUse(stream) { bitmap ->
+                        translateBitmap(bitmap, profile)
+                    }
+                    if (result != null) {
+                        val (key, blocks) = result
                         kotlinx.coroutines.currentCoroutineContext().ensureActive()
                         page.showTranslationBlocks(profile, key, blocks, shinkuPreferences.liveTranslation().get(), identity)
                         if (blocks.isNotEmpty()) {
@@ -2205,14 +2208,26 @@ class ReaderViewModel(
         }
 
         if (loader != null && page.status != Page.State.Ready) {
-            loader.loadPage(page)
-            try {
+            val ready = try {
                 kotlinx.coroutines.withTimeout(15_000L) {
-                    page.statusFlow.first { it == Page.State.Ready }
+                    kotlinx.coroutines.coroutineScope {
+                        val loadJob = launch { loader.loadPage(page) }
+                        try {
+                            val terminal = page.statusFlow.first {
+                                it == Page.State.Ready || it is Page.State.Error
+                            }
+                            terminal == Page.State.Ready
+                        } finally {
+                            loadJob.cancel()
+                        }
+                    }
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                if (e is kotlinx.coroutines.TimeoutCancellationException) false else throw e
             } catch (_: Exception) {
-                return null
+                false
             }
+            if (!ready) return null
         }
 
         return page.stream ?: page.imageUrl?.let { url ->
@@ -2484,9 +2499,15 @@ class ReaderViewModel(
             try {
                 val stream = getPageStream(page, chapter?.pageLoader)
                     ?: throw Exception("Page image not available for OCR")
-                val bitmap = ImageDecoder.newInstance(stream())?.decode()
+                val decoder = ImageDecoder.newInstance(stream())
                     ?: throw Exception("Failed to decode page image")
+                val bitmap = try {
+                    decoder.decode()
+                } finally {
+                    decoder.recycle()
+                } ?: throw Exception("Failed to decode page image")
                 if (ImageUtil.isBlackOrBlank(bitmap)) {
+                    bitmap.recycle()
                     throw Exception("Decoded image content is blank")
                 }
                 mutableState.update { it.copy(dialog = Dialog.AreaOcr(page, bitmap)) }
@@ -2640,11 +2661,15 @@ class ReaderViewModel(
         areaTranslationJob = viewModelScope.launchIO {
             mutableState.update { it.copy(dialog = Dialog.AiProcessing) }
             try {
-                val cropped = android.graphics.Bitmap.createBitmap(bitmap, left, top, width, height)
                 val profile = translationProfile()
                 val sourceIdentity = getPageStream(page, null)?.let { imageIdentity(it) }
 
-                val ocrResults = textRecognitionInteractor.recognizeText(cropped, profile.sourceLanguage)
+                val cropped = android.graphics.Bitmap.createBitmap(bitmap, left, top, width, height)
+                val ocrResults = try {
+                    textRecognitionInteractor.recognizeText(cropped, profile.sourceLanguage)
+                } finally {
+                    cropped.recycle()
+                }
                 val rawText = ocrResults.joinToString("\n") { it.text }.trim()
 
                 if (rawText.isBlank()) {
@@ -2779,14 +2804,33 @@ class ReaderViewModel(
         }
     }
 
+    private inline fun <T> decodeBitmapUse(
+        stream: () -> java.io.InputStream,
+        block: (Bitmap) -> T,
+    ): T? {
+        val decoder = ImageDecoder.newInstance(stream()) ?: return null
+        val bitmap = try {
+            decoder.decode()
+        } finally {
+            decoder.recycle()
+        } ?: return null
+        return try {
+            block(bitmap)
+        } finally {
+            bitmap.recycle()
+        }
+    }
+
     fun onPageReady(page: ReaderPage) {
         if (!readerPreferences.guidedView().get()) return
 
         val stream = page.stream ?: return
+        val isRtl = state.value.viewer is com.shinku.reader.ui.reader.viewer.pager.R2LPagerViewer
         viewModelScope.launchIO {
             try {
-                val bitmap = ImageDecoder.newInstance(stream())?.decode() ?: return@launchIO
-                val panels = panelDetectionInteractor.detectPanels(bitmap)
+                val panels = decodeBitmapUse(stream) { bitmap ->
+                    panelDetectionInteractor.detectPanels(bitmap, isRtl = isRtl)
+                } ?: return@launchIO
                 if (panels.isNotEmpty()) {
                     eventChannel.send(Event.PanelsDetected(page, panels))
                 }
@@ -2803,11 +2847,12 @@ class ReaderViewModel(
         viewModelScope.launchIO {
             mutableState.update { it.copy(dialog = Dialog.AiProcessing) }
             try {
-                val bitmap = ImageDecoder.newInstance(stream())?.decode() ?: throw Exception("Failed to decode image")
-                val ocrResults = textRecognitionInteractor.recognizeText(
-                    bitmap,
-                    shinkuPreferences.translationSourceLanguage().get(),
-                )
+                val ocrResults = decodeBitmapUse(stream) { bitmap ->
+                    textRecognitionInteractor.recognizeText(
+                        bitmap,
+                        shinkuPreferences.translationSourceLanguage().get(),
+                    )
+                } ?: throw Exception("Failed to decode image")
                 val fullText = ocrResults.joinToString("\n") { it.text }
 
                 if (fullText.isBlank()) {

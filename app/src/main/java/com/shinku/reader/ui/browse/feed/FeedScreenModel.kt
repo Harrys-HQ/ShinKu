@@ -826,6 +826,9 @@ open class FeedScreenModel(
 
     fun selectCategory(index: Int) {
         val cat = state.value.categories.getOrNull(index) ?: return
+        if (selectedCategoryId.value == cat._id && state.value.selectedCategoryIndex == index) {
+            return
+        }
         selectedCategoryId.value = cat._id
         mutableState.update { it.copy(selectedCategoryIndex = index, items = null, selection = it.selection.exitSelectionMode()) }
     }

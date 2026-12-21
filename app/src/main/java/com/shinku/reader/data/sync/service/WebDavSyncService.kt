@@ -75,8 +75,9 @@ open class WebDavSyncService(
         client.newCall(request).execute().use { response ->
             return when {
                 response.isSuccessful -> {
-                    val byteArray = response.body.bytes()
-                    DownloadResult.Found(ProtoBuf.decodeFromByteArray(Backup.serializer(), byteArray))
+                    val backup = GoogleDriveSyncService.decodeBackupStream(response.body.byteStream())
+                        ?: throw IOException("Empty remote sync payload")
+                    DownloadResult.Found(backup)
                 }
                 response.code == 404 -> {
                     logcat(LogPriority.DEBUG) { "Remote sync file not found (404)" }

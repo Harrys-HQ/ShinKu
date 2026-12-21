@@ -2,6 +2,7 @@ package com.shinku.reader.data.backup.restore
 
 import android.content.Context
 import android.net.Uri
+import com.shinku.reader.core.common.i18n.stringResource
 import com.shinku.reader.data.backup.BackupDecoder
 import com.shinku.reader.data.backup.BackupNotifier
 import com.shinku.reader.data.backup.models.BackupCategory
@@ -15,16 +16,15 @@ import com.shinku.reader.data.backup.restore.restorers.ExtensionRepoRestorer
 import com.shinku.reader.data.backup.restore.restorers.MangaRestorer
 import com.shinku.reader.data.backup.restore.restorers.PreferenceRestorer
 import com.shinku.reader.data.backup.restore.restorers.SavedSearchRestorer
-import com.shinku.reader.util.system.createFileInCacheDir
 import com.shinku.reader.exh.source.MERGED_SOURCE_ID
+import com.shinku.reader.i18n.MR
+import com.shinku.reader.i18n.sy.SYMR
+import com.shinku.reader.util.system.createFileInCacheDir
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
-import com.shinku.reader.core.common.i18n.stringResource
-import com.shinku.reader.i18n.MR
-import com.shinku.reader.i18n.sy.SYMR
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -45,8 +45,8 @@ class BackupRestorer(
 ) {
 
     private var restoreAmount = 0
-    private var restoreProgress = 0
-    private val errors = mutableListOf<Pair<Date, String>>()
+    private val restoreProgress = java.util.concurrent.atomic.AtomicInteger(0)
+    private val errors = java.util.Collections.synchronizedList(mutableListOf<Pair<Date, String>>())
 
     /**
      * Mapping of source ID to source name from backup data
@@ -140,10 +140,10 @@ class BackupRestorer(
         ensureActive()
         categoriesRestorer(backupCategories)
 
-        restoreProgress += 1
+        val progress = restoreProgress.incrementAndGet()
         notifier.showRestoreProgress(
             context.stringResource(MR.strings.categories),
-            restoreProgress,
+            progress,
             restoreAmount,
             isSync,
         )
@@ -154,10 +154,10 @@ class BackupRestorer(
         ensureActive()
         savedSearchRestorer.restoreSavedSearches(backupSavedSearches)
 
-        restoreProgress += 1
+        val progress = restoreProgress.incrementAndGet()
         notifier.showRestoreProgress(
             context.stringResource(SYMR.strings.saved_searches),
-            restoreProgress,
+            progress,
             restoreAmount,
             isSync,
         )
@@ -197,8 +197,8 @@ class BackupRestorer(
             errors.add(Date() to "${manga.title} [$sourceName]: ${e.message}")
         }
 
-        restoreProgress += 1
-        notifier.showRestoreProgress(manga.title, restoreProgress, restoreAmount, isSync)
+        val progress = restoreProgress.incrementAndGet()
+        notifier.showRestoreProgress(manga.title, progress, restoreAmount, isSync)
     }
 
     private fun CoroutineScope.restoreAppPreferences(
@@ -213,10 +213,10 @@ class BackupRestorer(
             categories,
         )
 
-        restoreProgress += 1
+        val progress = restoreProgress.incrementAndGet()
         notifier.showRestoreProgress(
             context.stringResource(MR.strings.app_settings),
-            restoreProgress,
+            progress,
             restoreAmount,
             isSync,
         )
@@ -226,10 +226,10 @@ class BackupRestorer(
         ensureActive()
         preferenceRestorer.restoreSource(preferences)
 
-        restoreProgress += 1
+        val progress = restoreProgress.incrementAndGet()
         notifier.showRestoreProgress(
             context.stringResource(MR.strings.source_settings),
-            restoreProgress,
+            progress,
             restoreAmount,
             isSync,
         )
@@ -248,10 +248,10 @@ class BackupRestorer(
                     errors.add(Date() to "Error Adding Repo: ${it.name} : ${e.message}")
                 }
 
-                restoreProgress += 1
+                val progress = restoreProgress.incrementAndGet()
                 notifier.showRestoreProgress(
                     context.stringResource(MR.strings.extensionRepo_settings),
-                    restoreProgress,
+                    progress,
                     restoreAmount,
                     isSync,
                 )
@@ -260,12 +260,13 @@ class BackupRestorer(
 
     private fun writeErrorLog(): File {
         try {
-            if (errors.isNotEmpty()) {
+            val snapshot = synchronized(errors) { errors.toList() }
+            if (snapshot.isNotEmpty()) {
                 val file = context.createFileInCacheDir("shinku_restore_error.txt")
                 val sdf = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.getDefault())
 
                 file.bufferedWriter().use { out ->
-                    errors.forEach { (date, message) ->
+                    snapshot.forEach { (date, message) ->
                         out.write("[${sdf.format(date)}] $message\n")
                     }
                 }

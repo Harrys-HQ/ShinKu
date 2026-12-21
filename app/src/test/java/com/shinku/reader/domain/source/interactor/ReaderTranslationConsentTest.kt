@@ -60,6 +60,8 @@ class ReaderTranslationConsentTest {
                 every { aiEngineProvider() } returns pref("custom")
                 every { openAiApiKey() } returns pref("fixture-auth-key")
                 every { openAiModel() } returns pref("fixture-model")
+                every { customAiApiKey() } returns pref("fixture-auth-key")
+                every { customAiModel() } returns pref("fixture-model")
                 every { openAiBaseUrl() } returns mockk<Preference<String>> { every { get() } answers { endpoint } }
             }
             val sharedClient = OkHttpClient.Builder().addInterceptor { chain ->

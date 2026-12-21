@@ -45,8 +45,8 @@ internal class ArchivePageLoader(private val reader: ArchiveReader) : PageLoader
                 entries
                     .filter { it.isFile && ImageUtil.isImage(it.name) { reader.getInputStream(it.name)!! } }
                     .sortedWith { f1, f2 -> f1.name.compareToCaseInsensitiveNaturalOrder(f2.name) }
-                    .forEach { entry ->
-                        File(tmpDir, entry.name.substringAfterLast("/"))
+                    .forEachIndexed { index, entry ->
+                        File(tmpDir, "%05d_%s".format(index, entry.name.substringAfterLast("/")))
                             .also { it.createNewFile() }
                             .outputStream()
                             .use { output ->
@@ -98,7 +98,12 @@ internal class ArchivePageLoader(private val reader: ArchiveReader) : PageLoader
                 // SY <--
                 ReaderPage(i).apply {
                     // SY -->
-                    stream = { imageBytes?.inputStream() ?: reader.getInputStream(entry.name)!! }
+                    stream = {
+                        imageBytes?.inputStream() ?: run {
+                            check(!isRecycled)
+                            reader.getInputStream(entry.name)!!
+                        }
+                    }
                     // SY <--
                     status = Page.State.Ready
                 }
@@ -113,7 +118,11 @@ internal class ArchivePageLoader(private val reader: ArchiveReader) : PageLoader
     override fun recycle() {
         super.recycle()
         scope.cancel()
-        reader.close()
+        runBlocking {
+            mutex.withLock {
+                reader.close()
+            }
+        }
         // SY -->
         tmpDir.deleteRecursively()
         // SY <--

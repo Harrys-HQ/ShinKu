@@ -283,4 +283,55 @@ class WebDavSyncServiceTest {
         restore.sourceSettings shouldBe false
         restore.savedSearches shouldBe false
     }
+
+    @Test
+    fun `doSync decodes gzipped remote backup and merges with local backup`() = runTest {
+        val prefs = configuredPreferences()
+        val remote = sampleBackup("Gzipped Series", lastRead = 500L)
+        val rawBytes = ProtoBuf.encodeToByteArray(Backup.serializer(), remote)
+        val gzippedBytes = java.io.ByteArrayOutputStream().use { out ->
+            java.util.zip.GZIPOutputStream(out).use { gzip -> gzip.write(rawBytes) }
+            out.toByteArray()
+        }
+
+        val client = OkHttpClient.Builder()
+            .addInterceptor(
+                Interceptor { chain ->
+                    val req = chain.request()
+                    if (req.method == "GET") {
+                        Response.Builder()
+                            .request(req)
+                            .protocol(Protocol.HTTP_1_1)
+                            .code(200)
+                            .message("OK")
+                            .body(gzippedBytes.toResponseBody("application/octet-stream".toMediaType()))
+                            .build()
+                    } else {
+                        Response.Builder()
+                            .request(req)
+                            .protocol(Protocol.HTTP_1_1)
+                            .code(204)
+                            .message("No Content")
+                            .body(ByteArray(0).toResponseBody(null))
+                            .build()
+                    }
+                },
+            )
+            .build()
+
+        val local = Backup(
+            backupManga = listOf(
+                BackupManga(
+                    source = 2L,
+                    url = "/manga/2",
+                    title = "Local Series",
+                    history = listOf(BackupHistory(url = "/ch/2", lastRead = 900L, readDuration = 20L)),
+                ),
+            ),
+        )
+        val result = WebDavSyncService(context, json, prefs, client)
+            .doSync(SyncData(deviceId = "dev-1", backup = local))
+
+        result!!.backupManga shouldHaveSize 2
+    }
 }

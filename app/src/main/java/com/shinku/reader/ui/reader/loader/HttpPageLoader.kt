@@ -80,6 +80,8 @@ internal class HttpPageLoader(
     private val dataSaver = DataSaver(source, sourcePreferences)
     // SY <--
 
+    private val activePageIndices = java.util.concurrent.ConcurrentHashMap.newKeySet<Int>()
+
     init {
         // EXH -->
         repeat(readerPreferences.readerThreads().get()) {
@@ -91,11 +93,18 @@ internal class HttpPageLoader(
                     }
                 }
                     .filter { it.page.status == Page.State.Queue }
-                    .collect {
-                        internalLoadPage(
-                            page = it.page,
-                            force = it.priority == PriorityPage.RETRY,
-                        )
+                    .collect { priorityPage ->
+                        if (!activePageIndices.add(priorityPage.page.index)) return@collect
+                        try {
+                            if (priorityPage.page.status == Page.State.Queue) {
+                                internalLoadPage(
+                                    page = priorityPage.page,
+                                    force = priorityPage.priority == PriorityPage.RETRY,
+                                )
+                            }
+                        } finally {
+                            activePageIndices.remove(priorityPage.page.index)
+                        }
                     }
             }
             // EXH -->

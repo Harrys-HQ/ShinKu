@@ -229,12 +229,18 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
 
         val activeKeyPref = when (aiEngineProvider) {
             "openrouter" -> shinkuPreferences.openRouterApiKey()
-            "deepseek", "groq", "openai", "custom" -> shinkuPreferences.openAiApiKey()
+            "deepseek" -> shinkuPreferences.deepSeekApiKey()
+            "groq" -> shinkuPreferences.groqApiKey()
+            "openai" -> shinkuPreferences.openAiApiKey()
+            "custom" -> shinkuPreferences.customAiApiKey()
             else -> shinkuPreferences.geminiApiKey()
         }
         val activeModelPref = when (aiEngineProvider) {
             "openrouter" -> shinkuPreferences.openRouterModel()
-            "deepseek", "groq", "openai", "custom" -> shinkuPreferences.openAiModel()
+            "deepseek" -> shinkuPreferences.deepSeekModel()
+            "groq" -> shinkuPreferences.groqModel()
+            "openai" -> shinkuPreferences.openAiModel()
+            "custom" -> shinkuPreferences.customAiModel()
             else -> shinkuPreferences.geminiModel()
         }
         val activeKey by activeKeyPref.collectAsState()
@@ -304,7 +310,7 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
                 "deepseek" -> {
                     add(
                         Preference.PreferenceItem.EditTextPreference(
-                            preference = shinkuPreferences.openAiApiKey(),
+                            preference = shinkuPreferences.deepSeekApiKey(),
                             isSensitive = true,
                             title = "DeepSeek API Key",
                             subtitle = "Enter your API key from platform.deepseek.com",
@@ -312,7 +318,7 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
                     )
                     add(
                         Preference.PreferenceItem.ListPreference(
-                            preference = shinkuPreferences.openAiModel(),
+                            preference = shinkuPreferences.deepSeekModel(),
                             title = "DeepSeek Model",
                             subtitle = "Select DeepSeek model",
                             entries = persistentMapOf(
@@ -326,7 +332,7 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
                 "groq" -> {
                     add(
                         Preference.PreferenceItem.EditTextPreference(
-                            preference = shinkuPreferences.openAiApiKey(),
+                            preference = shinkuPreferences.groqApiKey(),
                             isSensitive = true,
                             title = "Groq API Key",
                             subtitle = "Enter your API key from console.groq.com (Ultra-fast inference)",
@@ -334,7 +340,7 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
                     )
                     add(
                         Preference.PreferenceItem.ListPreference(
-                            preference = shinkuPreferences.openAiModel(),
+                            preference = shinkuPreferences.groqModel(),
                             title = "Groq Model",
                             subtitle = "Select Groq model",
                             entries = persistentMapOf(
@@ -378,7 +384,7 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
                     )
                     add(
                         Preference.PreferenceItem.EditTextPreference(
-                            preference = shinkuPreferences.openAiApiKey(),
+                            preference = shinkuPreferences.customAiApiKey(),
                             isSensitive = true,
                             title = "API Key",
                             subtitle = "API key (optional for local Ollama)",
@@ -386,7 +392,7 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
                     )
                     add(
                         Preference.PreferenceItem.EditTextPreference(
-                            preference = shinkuPreferences.openAiModel(),
+                            preference = shinkuPreferences.customAiModel(),
                             title = "Model Name",
                             subtitle = "Model name to pass in requests (e.g. llama3, mistral, gpt-4o)",
                         ),
@@ -427,6 +433,15 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
                         testDetail = testDetail,
                         onTestConnection = {
                             if (testState == AiTestState.TESTING) return@AiConnectionStatusCard
+                            val hasAutoOpenAiFallback =
+                                aiEngineProvider == "auto" &&
+                                    activeKey.isBlank() &&
+                                    (
+                                        shinkuPreferences.openRouterApiKey().get().isNotBlank() ||
+                                            shinkuPreferences.openAiApiKey().get().isNotBlank() ||
+                                            shinkuPreferences.deepSeekApiKey().get().isNotBlank() ||
+                                            shinkuPreferences.groqApiKey().get().isNotBlank()
+                                        )
                             when (setupSnapshot.credentialState) {
                                 AiCredentialState.MISSING_BASE_URL -> {
                                     val msg = "Enter a valid custom API Base URL before testing."
@@ -436,11 +451,13 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
                                     return@AiConnectionStatusCard
                                 }
                                 AiCredentialState.MISSING_KEY -> {
-                                    val msg = "Enter an API key for ${setupSnapshot.providerLabel} before testing."
-                                    testState = AiTestState.FAILED
-                                    testDetail = msg
-                                    context.toast(msg)
-                                    return@AiConnectionStatusCard
+                                    if (!hasAutoOpenAiFallback) {
+                                        val msg = "Enter an API key for ${setupSnapshot.providerLabel} before testing."
+                                        testState = AiTestState.FAILED
+                                        testDetail = msg
+                                        context.toast(msg)
+                                        return@AiConnectionStatusCard
+                                    }
                                 }
                                 AiCredentialState.CONFIGURED, AiCredentialState.OPTIONAL_LOCAL -> Unit
                             }
@@ -450,7 +467,7 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
                             scope.launch {
                                 try {
                                     val startTime = System.currentTimeMillis()
-                                    if (aiEngineProvider in listOf("openrouter", "deepseek", "groq", "openai", "custom")) {
+                                    if (aiEngineProvider in listOf("openrouter", "deepseek", "groq", "openai", "custom") || hasAutoOpenAiFallback) {
                                         val result = withIOContext {
                                             val engine = aiEngineRegistry.getActiveEngine()
                                             engine.generateText("Respond with 'OK'")

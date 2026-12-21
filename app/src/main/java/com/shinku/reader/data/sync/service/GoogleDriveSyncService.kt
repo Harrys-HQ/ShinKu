@@ -6,6 +6,7 @@ import com.hippo.unifile.UniFile
 import com.shinku.reader.core.common.util.system.logcat
 import com.shinku.reader.data.backup.models.Backup
 import com.shinku.reader.domain.sync.SyncPreferences
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.protobuf.ProtoBuf
 import logcat.LogPriority
@@ -44,37 +45,56 @@ class GoogleDriveSyncService(
         }
 
         return try {
-            // 1. Download/Read remote data
-            val remoteBackup = readRemoteData(rootDir)
+            when (val remoteResult = readRemoteData(rootDir)) {
+                is RemoteReadResult.Loaded -> {
+                    val remoteBackup = remoteResult.backup
+                    val mergedSyncData = mergeSyncData(syncData, SyncData(deviceId = "", backup = remoteBackup))
+                    val mergedBackup = mergedSyncData.backup ?: syncData.backup
 
-            if (remoteBackup != null) {
-                // 2. Merge local and remote
-                val mergedSyncData = mergeSyncData(syncData, SyncData(deviceId = "", backup = remoteBackup))
-                val mergedBackup = mergedSyncData.backup ?: syncData.backup
-
-                // 3. Upload/Write merged data if changed
-                if (mergedBackup != null && mergedBackup != remoteBackup) {
-                    writeRemoteData(rootDir, mergedBackup)
+                    if (mergedBackup != null && mergedBackup != remoteBackup) {
+                        writeRemoteData(rootDir, mergedBackup)
+                    }
+                    mergedBackup
                 }
-                mergedBackup
-            } else {
-                // No remote data, write local data
-                syncData.backup?.let { writeRemoteData(rootDir, it) }
-                syncData.backup
+                RemoteReadResult.NotFound -> {
+                    syncData.backup?.let { writeRemoteData(rootDir, it) }
+                    syncData.backup
+                }
+                is RemoteReadResult.Failed -> {
+                    logcat(LogPriority.ERROR, remoteResult.error) {
+                        "Aborting Google Drive sync to avoid overwriting remote backup after read failure"
+                    }
+                    null
+                }
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             logcat(LogPriority.ERROR, e) { "Google Drive sync failed" }
             null
         }
     }
 
-    private fun readRemoteData(rootDir: UniFile): Backup? {
-        val file = rootDir.findFile(SYNC_FILE_NAME) ?: return null
+    private sealed interface RemoteReadResult {
+        data object NotFound : RemoteReadResult
+        data class Loaded(val backup: Backup) : RemoteReadResult
+        data class Failed(val error: Throwable) : RemoteReadResult
+    }
+
+    private fun readRemoteData(rootDir: UniFile): RemoteReadResult {
+        val file = rootDir.findFile(SYNC_FILE_NAME) ?: return RemoteReadResult.NotFound
         return try {
-            file.openInputStream().use { decodeBackupStream(it) }
+            val backup = file.openInputStream().use { decodeBackupStream(it) }
+            if (backup != null) {
+                RemoteReadResult.Loaded(backup)
+            } else {
+                RemoteReadResult.Failed(IllegalStateException("Empty or unreadable remote Google Drive backup"))
+            }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             logcat(LogPriority.ERROR, e) { "Failed to decode remote Google Drive backup" }
-            null
+            RemoteReadResult.Failed(e)
         }
     }
 

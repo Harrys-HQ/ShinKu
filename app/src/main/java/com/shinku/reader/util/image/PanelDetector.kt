@@ -11,19 +11,19 @@ class PanelDetector {
      * Detects manga panels in the given bitmap.
      * Returns a list of RectF representing panels in reading order.
      */
-    fun detect(bitmap: Bitmap): List<RectF> {
+    fun detect(bitmap: Bitmap, isRtl: Boolean = true): List<RectF> {
         val width = bitmap.width
         val height = bitmap.height
-        
+
         // 1. Find the background color (usually white or black)
         val backgroundColor = findBackgroundColor(bitmap)
-        
+
         // 2. Recursively split the image based on gutters
         val panels = mutableListOf<RectF>()
         splitRecursive(bitmap, 0f, 0f, width.toFloat(), height.toFloat(), backgroundColor, panels)
-        
+
         // 3. Filter and sort panels
-        return refinePanels(panels, width.toFloat(), height.toFloat())
+        return refinePanels(panels, width.toFloat(), height.toFloat(), isRtl)
     }
 
     private fun findBackgroundColor(bitmap: Bitmap): Int {
@@ -32,7 +32,7 @@ class PanelDetector {
             bitmap.getPixel(0, 0),
             bitmap.getPixel(bitmap.width - 1, 0),
             bitmap.getPixel(0, bitmap.height - 1),
-            bitmap.getPixel(bitmap.width - 1, bitmap.height - 1)
+            bitmap.getPixel(bitmap.width - 1, bitmap.height - 1),
         )
         // Return most common or just white if unsure
         return corners.groupBy { it }.maxByOrNull { it.value.size }?.key ?: Color.WHITE
@@ -40,16 +40,19 @@ class PanelDetector {
 
     private fun splitRecursive(
         bitmap: Bitmap,
-        left: Float, top: Float, right: Float, bottom: Float,
+        left: Float,
+        top: Float,
+        right: Float,
+        bottom: Float,
         bgColor: Int,
         result: MutableList<RectF>,
-        depth: Int = 0
+        depth: Int = 0,
     ) {
         if (depth > 12) {
             result.add(RectF(left, top, right, bottom))
             return
         }
-        
+
         val w = right - left
         val h = bottom - top
         if (w < 50 || h < 50) return // Too small
@@ -76,13 +79,16 @@ class PanelDetector {
 
     private fun findHorizontalGutter(
         bitmap: Bitmap,
-        left: Float, top: Float, right: Float, bottom: Float,
-        bgColor: Int
+        left: Float,
+        top: Float,
+        right: Float,
+        bottom: Float,
+        bgColor: Int,
     ): Pair<Float, Float>? {
         val h = bottom - top
         val start = (top + h * 0.05f).toInt()
         val end = (bottom - h * 0.05f).toInt()
-        
+
         var bestGutter: Pair<Int, Int>? = null
         var maxGutterHeight = 0
 
@@ -101,19 +107,22 @@ class PanelDetector {
                 }
             }
         }
-        
+
         return bestGutter?.let { it.first.toFloat() to it.second.toFloat() }
     }
 
     private fun findVerticalGutter(
         bitmap: Bitmap,
-        left: Float, top: Float, right: Float, bottom: Float,
-        bgColor: Int
+        left: Float,
+        top: Float,
+        right: Float,
+        bottom: Float,
+        bgColor: Int,
     ): Pair<Float, Float>? {
         val w = right - left
         val start = (left + w * 0.05f).toInt()
         val end = (right - w * 0.05f).toInt()
-        
+
         var bestGutter: Pair<Int, Int>? = null
         var maxGutterWidth = 0
 
@@ -132,7 +141,7 @@ class PanelDetector {
                 }
             }
         }
-        
+
         return bestGutter?.let { it.first.toFloat() to it.second.toFloat() }
     }
 
@@ -160,20 +169,53 @@ class PanelDetector {
         return r < 35 && g < 35 && b < 35
     }
 
-    private fun refinePanels(panels: List<RectF>, width: Float, height: Float): List<RectF> {
-        if (panels.isEmpty()) return listOf(RectF(0f, 0f, width, height))
-        
-        // Remove panels that are too small or too thin (likely artifacts)
-        val filtered = panels.filter { it.width() > width * 0.1f && it.height() > height * 0.05f }
-        if (filtered.isEmpty()) return listOf(RectF(0f, 0f, width, height))
+    private fun refinePanels(panels: List<RectF>, width: Float, height: Float, isRtl: Boolean): List<RectF> {
+        return refinePanelBounds(
+            panels = panels.map { PanelBounds(it.left, it.top, it.right, it.bottom) },
+            width = width,
+            height = height,
+            isRtl = isRtl,
+        ).map { RectF(it.left, it.top, it.right, it.bottom) }
+    }
 
-        // Sort in reading order: Top to Bottom, then Right to Left
-        val verticalThreshold = height * 0.05f
-        return filtered.sortedWith { p1, p2 ->
-            if (abs(p1.top - p2.top) < verticalThreshold) {
-                p2.right.compareTo(p1.right) // Right to Left
-            } else {
-                p1.top.compareTo(p2.top) // Top to Bottom
+    internal data class PanelBounds(
+        val left: Float,
+        val top: Float,
+        val right: Float,
+        val bottom: Float,
+    ) {
+        val width: Float get() = right - left
+        val height: Float get() = bottom - top
+    }
+
+    companion object {
+        internal fun refinePanelBounds(
+            panels: List<PanelBounds>,
+            width: Float,
+            height: Float,
+            isRtl: Boolean,
+        ): List<PanelBounds> {
+            if (panels.isEmpty()) return listOf(PanelBounds(0f, 0f, width, height))
+
+            // Remove panels that are too small or too thin (likely artifacts)
+            val filtered = panels.filter { it.width > width * 0.1f && it.height > height * 0.05f }
+            if (filtered.isEmpty()) return listOf(PanelBounds(0f, 0f, width, height))
+
+            // Sort in reading order: cluster rows top-to-bottom, then sort each row RTL or LTR.
+            // Clustering avoids non-transitive threshold comparators in TimSort.
+            val verticalThreshold = height * 0.05f
+            val byTop = filtered.sortedBy { it.top }
+            val rows = mutableListOf<MutableList<PanelBounds>>()
+            for (panel in byTop) {
+                val currentRow = rows.lastOrNull()
+                if (currentRow == null || panel.top - currentRow.first().top >= verticalThreshold) {
+                    rows.add(mutableListOf(panel))
+                } else {
+                    currentRow.add(panel)
+                }
+            }
+            return rows.flatMap { row ->
+                if (isRtl) row.sortedByDescending { it.right } else row.sortedBy { it.left }
             }
         }
     }
