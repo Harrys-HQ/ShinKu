@@ -315,6 +315,17 @@ object SettingsReaderScreen : SearchableSettings {
                     title = stringResource(MR.strings.pref_zoom_start),
                 ),
                 Preference.PreferenceItem.SwitchPreference(
+                    preference = readerPreferences.splitPanels(),
+                    title = "Split panels into pages",
+                    subtitle = "Split manga pages into individual panel subpages without zooming",
+                    onValueChanged = { enabled ->
+                        if (enabled) {
+                            readerPreferences.guidedView().set(false)
+                        }
+                        true
+                    },
+                ),
+                Preference.PreferenceItem.SwitchPreference(
                     preference = readerPreferences.cropBorders(),
                     title = stringResource(MR.strings.pref_crop_borders),
                 ),

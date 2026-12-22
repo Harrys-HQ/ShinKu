@@ -89,12 +89,16 @@ import com.shinku.reader.domain.track.model.Track
 import com.shinku.reader.domain.track.model.toDomainTrack
 import com.shinku.reader.domain.track.service.TrackPreferences
 import com.shinku.reader.domain.ui.UiPreferences
+import com.shinku.reader.domain.manga.model.toDomainManga
 import com.shinku.reader.exh.debug.DebugToggles
 import com.shinku.reader.exh.eh.EHentaiUpdateHelper
 import com.shinku.reader.exh.log.xLogD
 import com.shinku.reader.exh.md.utils.FollowStatus
 import com.shinku.reader.exh.metadata.metadata.RaisedSearchMetadata
 import com.shinku.reader.exh.metadata.metadata.base.FlatMetadata
+import com.shinku.reader.exh.recs.sources.AniListPagingSource
+import com.shinku.reader.exh.recs.sources.MyAnimeListPagingSource
+import com.shinku.reader.exh.recs.sources.RecommendationPagingSource
 import com.shinku.reader.exh.source.MERGED_SOURCE_ID
 import com.shinku.reader.exh.source.ShinKuPreferences
 import com.shinku.reader.exh.source.getMainSource
@@ -112,9 +116,11 @@ import com.shinku.reader.util.chapter.getNextUnread
 import com.shinku.reader.util.removeCovers
 import com.shinku.reader.util.system.toast
 import eu.kanade.tachiyomi.network.HttpException
+import eu.kanade.tachiyomi.source.CatalogueSource
 import eu.kanade.tachiyomi.source.PagePreviewSource
 import eu.kanade.tachiyomi.source.Source
 import eu.kanade.tachiyomi.source.getNameForMangaInfo
+import eu.kanade.tachiyomi.source.isLocalOrStub
 import eu.kanade.tachiyomi.source.local.LocalSource
 import eu.kanade.tachiyomi.source.local.isLocal
 import eu.kanade.tachiyomi.source.online.MetadataSource
@@ -145,6 +151,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import logcat.LogPriority
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
@@ -164,6 +171,7 @@ class MangaScreenModel(
     private val trackerManager: TrackerManager = Injekt.get(),
     private val trackChapter: TrackChapter = Injekt.get(),
     private val downloadManager: DownloadManager = Injekt.get(),
+    private val downloadProvider: com.shinku.reader.data.download.DownloadProvider = Injekt.get(),
     private val downloadCache: DownloadCache = Injekt.get(),
     private val getMangaAndChapters: GetMangaWithChapters = Injekt.get(),
     // SY -->
@@ -543,6 +551,9 @@ class MangaScreenModel(
             // Start observe tracking since it only needs mangaId
             observeTrackers()
 
+            // Load inline recommendations in background without blocking initial screen render
+            loadInlineSuggestions(manga, sourceManager.getOrStub(manga.source))
+
             // Fetch info-chapters when needed
             if (screenModelScope.isActive) {
                 val fetchFromSourceTasks = listOf(
@@ -554,6 +565,56 @@ class MangaScreenModel(
 
             // Initial loading finished
             updateSuccessState { it.copy(isRefreshingData = false) }
+        }
+    }
+
+    private fun loadInlineSuggestions(manga: Manga, source: Source) {
+        if (source !is CatalogueSource || source.isLocalOrStub()) return
+        screenModelScope.launchIO {
+            updateSuccessState { it.copy(isLoadingSuggestions = true) }
+            val candidates = mutableListOf<Manga>()
+            try {
+                val allSources = RecommendationPagingSource.createSources(manga, source)
+                val primarySources = buildList {
+                    allSources.filter { it.associatedSourceId != null }.forEach { add(it) }
+                    allSources.firstOrNull { it is AniListPagingSource }?.let { add(it) }
+                    allSources.firstOrNull { it is MyAnimeListPagingSource }?.let { add(it) }
+                    allSources.forEach { if (it !in this) add(it) }
+                }.distinct().take(3)
+
+                val limitedDispatcher = Dispatchers.IO.limitedParallelism(3)
+                val perSourceResults = primarySources.map { recSource ->
+                    async(limitedDispatcher) {
+                        try {
+                            val page = withTimeoutOrNull(8_000L) {
+                                recSource.requestNextPage(1)
+                            } ?: return@async emptyList()
+                            val recSourceId = recSource.associatedSourceId
+                            page.mangas.map { sManga ->
+                                if (recSourceId != null) {
+                                    networkToLocalManga(sManga.toDomainManga(recSourceId))
+                                } else {
+                                    sManga.toDomainManga(-1L)
+                                }
+                            }
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: Exception) {
+                            emptyList()
+                        }
+                    }
+                }.awaitAll()
+
+                perSourceResults.forEach { candidates.addAll(it) }
+            } finally {
+                val deduped = deduplicateInlineSuggestions(manga.ogTitle, candidates)
+                updateSuccessState {
+                    it.copy(
+                        suggestions = deduped,
+                        isLoadingSuggestions = false,
+                    )
+                }
+            }
         }
     }
 
@@ -1782,6 +1843,58 @@ class MangaScreenModel(
         data object FullCover : Dialog
         data object RemoveFromLibrary : Dialog
         data object SyncDiscrepancy : Dialog
+        data class ExportPdfConfirm(val chapter: Chapter, val pageCount: Int) : Dialog
+        data class ExportPdfProgress(val chapterName: String, val current: Int, val total: Int) : Dialog
+    }
+
+    private var exportPdfJob: Job? = null
+
+    fun showExportPdfDialog(chapter: Chapter) {
+        val state = successState ?: return
+        screenModelScope.launchIO {
+            val exporter = com.shinku.reader.data.export.ChapterPdfExporter(context, downloadManager, downloadProvider)
+            val count = runCatching {
+                exporter.countChapterPages(state.manga, chapter, state.source)
+            }.getOrDefault(0)
+            if (count <= 0) {
+                withUIContext { context.toast("No downloaded pages found for this chapter.") }
+                return@launchIO
+            }
+            updateSuccessState { it.copy(dialog = Dialog.ExportPdfConfirm(chapter, count)) }
+        }
+    }
+
+    fun startExportPdf(chapter: Chapter, outputUri: android.net.Uri) {
+        val state = successState ?: return
+        exportPdfJob?.cancel()
+        exportPdfJob = screenModelScope.launchIO {
+            val exporter = com.shinku.reader.data.export.ChapterPdfExporter(context, downloadManager, downloadProvider)
+            try {
+                updateSuccessState {
+                    it.copy(dialog = Dialog.ExportPdfProgress(chapter.name, 0, 0))
+                }
+                exporter.exportChapter(state.manga, chapter, state.source, outputUri) { current, total ->
+                    updateSuccessState {
+                        it.copy(dialog = Dialog.ExportPdfProgress(chapter.name, current, total))
+                    }
+                }
+                toggleAllSelection(false)
+                withUIContext { context.toast("Exported PDF successfully") }
+            } catch (_: CancellationException) {
+                withUIContext { context.toast("PDF export cancelled") }
+            } catch (e: Exception) {
+                logcat(LogPriority.ERROR, e)
+                withUIContext { context.toast(e.message ?: "Failed to export PDF") }
+            } finally {
+                dismissDialog()
+            }
+        }
+    }
+
+    fun cancelExportPdf() {
+        exportPdfJob?.cancel()
+        exportPdfJob = null
+        dismissDialog()
     }
 
     fun dismissDialog() {
@@ -2005,6 +2118,8 @@ class MangaScreenModel(
             val showVibeButton: Boolean = false,
             val backdropBlurEnabled: Boolean = false,
             val similarVibes: List<Manga> = emptyList(),
+            val suggestions: List<Manga> = emptyList(),
+            val isLoadingSuggestions: Boolean = false,
             val showRecapPrompt: Boolean = false,
             val recapText: String? = null,
             val isLoadingRecap: Boolean = false,
@@ -2066,6 +2181,25 @@ class MangaScreenModel(
                     .filter { applyFilter(downloadedFilter) { it.isDownloaded || isLocalManga } }
                     .sortedWith { (chapter1), (chapter2) -> getChapterSort(manga).invoke(chapter1, chapter2) }
             }
+        }
+    }
+
+    companion object {
+        internal fun deduplicateInlineSuggestions(
+            currentTitle: String,
+            candidates: List<Manga>,
+            limit: Int = 15,
+        ): List<Manga> {
+            val normalizedCurrent = currentTitle.lowercase().trim()
+            val seen = HashSet<String>()
+            val result = ArrayList<Manga>(minOf(candidates.size, limit))
+            for (candidate in candidates) {
+                val key = candidate.ogTitle.lowercase().trim()
+                if (key.isEmpty() || key == normalizedCurrent || !seen.add(key)) continue
+                result.add(candidate)
+                if (result.size >= limit) break
+            }
+            return result
         }
     }
 }

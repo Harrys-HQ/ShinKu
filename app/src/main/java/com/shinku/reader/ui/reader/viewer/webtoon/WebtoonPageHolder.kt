@@ -21,6 +21,7 @@ import com.shinku.reader.i18n.MR
 import com.shinku.reader.presentation.util.formattedMessage
 import com.shinku.reader.ui.reader.model.ReaderPage
 import com.shinku.reader.ui.reader.viewer.ReaderPageImageView
+import com.shinku.reader.ui.reader.viewer.ReaderTransformCache
 import com.shinku.reader.ui.reader.viewer.ReaderProgressIndicator
 import com.shinku.reader.ui.webview.WebViewActivity
 import com.shinku.reader.util.system.dpToPx
@@ -235,7 +236,16 @@ class WebtoonPageHolder(
             val isDoublePage = ImageUtil.isWideImage(imageSource)
             if (isDoublePage) {
                 val upperSide = if (viewer.config.dualPageInvert) ImageUtil.Side.LEFT else ImageUtil.Side.RIGHT
-                return ImageUtil.splitAndMerge(imageSource, upperSide)
+                val key = ReaderTransformCache.buildKey(
+                    chapterId = page?.chapter?.chapter?.id,
+                    pageIndex = page?.index ?: -1,
+                    transformTag = "splitMerge:$upperSide",
+                )
+                viewer.transformCache.get(key)?.let {
+                    imageSource.close()
+                    return it
+                }
+                return viewer.transformCache.put(key, ImageUtil.splitAndMerge(imageSource, upperSide))
             }
         }
 
@@ -246,7 +256,16 @@ class WebtoonPageHolder(
         val isDoublePage = ImageUtil.isWideImage(imageSource)
         return if (isDoublePage) {
             val rotation = if (viewer.config.dualPageRotateToFitInvert) -90f else 90f
-            ImageUtil.rotateImage(imageSource, rotation)
+            val key = ReaderTransformCache.buildKey(
+                chapterId = page?.chapter?.chapter?.id,
+                pageIndex = page?.index ?: -1,
+                transformTag = "rotate:$rotation",
+            )
+            viewer.transformCache.get(key)?.let {
+                imageSource.close()
+                return it
+            }
+            viewer.transformCache.put(key, ImageUtil.rotateImage(imageSource, rotation))
         } else {
             imageSource
         }

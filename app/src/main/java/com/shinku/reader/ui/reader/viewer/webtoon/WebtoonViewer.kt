@@ -20,6 +20,7 @@ import com.shinku.reader.ui.reader.model.ChapterTransition
 import com.shinku.reader.ui.reader.model.ReaderPage
 import com.shinku.reader.ui.reader.model.ViewerChapters
 import com.shinku.reader.ui.reader.setting.ReaderPreferences
+import com.shinku.reader.ui.reader.viewer.ReaderTransformCache
 import com.shinku.reader.ui.reader.viewer.Viewer
 import com.shinku.reader.ui.reader.viewer.ViewerNavigation.NavigationRegion
 import kotlinx.coroutines.MainScope
@@ -43,6 +44,8 @@ class WebtoonViewer(
     val downloadManager: DownloadManager by injectLazy()
 
     private val scope = MainScope()
+
+    val transformCache = ReaderTransformCache()
 
     /**
      * Recycler view used by this viewer.
@@ -207,6 +210,7 @@ class WebtoonViewer(
     override fun destroy() {
         super.destroy()
         scope.cancel()
+        transformCache.clear()
         // Detach while the Activity is being destroyed so holders release native image
         // resources now, rather than waiting for the whole view tree to be collected.
         recycler.clearOnScrollListeners()

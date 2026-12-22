@@ -13,6 +13,7 @@ import com.shinku.reader.ui.reader.model.InsertPage
 import com.shinku.reader.ui.reader.model.ReaderPage
 import com.shinku.reader.ui.reader.viewer.ReaderPageImageView
 import com.shinku.reader.ui.reader.viewer.ReaderProgressIndicator
+import com.shinku.reader.ui.reader.viewer.ReaderTransformCache
 import com.shinku.reader.ui.webview.WebViewActivity
 import com.shinku.reader.widget.ViewPagerAdapter
 import kotlinx.coroutines.Job
@@ -30,6 +31,7 @@ import com.shinku.reader.core.common.util.lang.withIOContext
 import com.shinku.reader.core.common.util.lang.withUIContext
 import com.shinku.reader.core.common.util.system.ImageUtil
 import com.shinku.reader.core.common.util.system.logcat
+import com.shinku.reader.util.image.PanelDetector
 import tachiyomi.decoder.ImageDecoder
 import com.shinku.reader.i18n.MR
 import kotlin.math.max
@@ -185,10 +187,10 @@ class PagerPageHolder(
                     } else {
                         null
                     }.use { source2 ->
-                        val itemSource = if (viewer.config.dualPageSplit) {
-                            process(item.first, Buffer().readFrom(source))
-                        } else {
-                            mergePages(Buffer().readFrom(source), source2?.let { Buffer().readFrom(it) })
+                        val itemSource = when {
+                            viewer.config.splitPanels -> processSplitPanels(item.first, Buffer().readFrom(source))
+                            viewer.config.dualPageSplit -> process(item.first, Buffer().readFrom(source))
+                            else -> mergePages(Buffer().readFrom(source), source2?.let { Buffer().readFrom(it) })
                         }
                         // SY <--
                         val isAnimated = ImageUtil.isAnimatedAndSupported(itemSource)
@@ -210,7 +212,7 @@ class PagerPageHolder(
                         minimumScaleType = viewer.config.imageScaleType,
                         cropBorders = viewer.config.imageCropBorders,
                         zoomStartPosition = viewer.config.imageZoomType,
-                        landscapeZoom = viewer.config.landscapeZoom,
+                        landscapeZoom = viewer.config.landscapeZoom && !viewer.config.splitPanels,
                     ),
                 )
                 if (!isAnimated) {
@@ -223,6 +225,70 @@ class PagerPageHolder(
             withUIContext {
                 setError(e)
             }
+        }
+    }
+
+    private fun processSplitPanels(page: ReaderPage, imageSource: BufferedSource): BufferedSource {
+        if (ImageUtil.isAnimatedAndSupported(imageSource)) {
+            return imageSource
+        }
+
+        if (page is InsertPage && page.panelRect != null) {
+            val rect = page.panelRect
+            val key = ReaderTransformCache.buildKey(
+                chapterId = page.chapter.chapter.id,
+                pageIndex = page.index,
+                transformTag = "panel:${page.panelIndex}:${rect.left.toInt()},${rect.top.toInt()},${rect.right.toInt()},${rect.bottom.toInt()}",
+            )
+            viewer.transformCache.get(key)?.let {
+                imageSource.close()
+                return it
+            }
+            val cropped = ImageUtil.cropRect(
+                imageSource = imageSource,
+                left = rect.left,
+                top = rect.top,
+                right = rect.right,
+                bottom = rect.bottom,
+            )
+            return viewer.transformCache.put(key, cropped)
+        }
+
+        val bitmap = ImageUtil.decodeSampledBitmap(imageSource.peek()) ?: return imageSource
+        return try {
+            val panels = PanelDetector().detect(bitmap, isRtl = viewer is R2LPagerViewer)
+            if (panels.size <= 1) {
+                imageSource
+            } else {
+                val newPages = panels.drop(1).mapIndexed { index, rect ->
+                    InsertPage(
+                        parent = page,
+                        panelIndex = index + 1,
+                        panelRect = rect,
+                    )
+                }
+                viewer.onPageSplitPanels(page, newPages)
+                val first = panels[0]
+                val key = ReaderTransformCache.buildKey(
+                    chapterId = page.chapter.chapter.id,
+                    pageIndex = page.index,
+                    transformTag = "panel:0:${first.left.toInt()},${first.top.toInt()},${first.right.toInt()},${first.bottom.toInt()}",
+                )
+                viewer.transformCache.get(key)?.let {
+                    imageSource.close()
+                    return it
+                }
+                val cropped = ImageUtil.cropBitmapRect(
+                    bitmap = bitmap,
+                    left = first.left,
+                    top = first.top,
+                    right = first.right,
+                    bottom = first.bottom,
+                )
+                viewer.transformCache.put(key, cropped)
+            }
+        } finally {
+            if (!bitmap.isRecycled) bitmap.recycle()
         }
     }
 
@@ -253,7 +319,16 @@ class PagerPageHolder(
         val isDoublePage = ImageUtil.isWideImage(imageSource)
         return if (isDoublePage) {
             val rotation = if (viewer.config.dualPageRotateToFitInvert) -90f else 90f
-            ImageUtil.rotateImage(imageSource, rotation)
+            val key = ReaderTransformCache.buildKey(
+                chapterId = page.chapter.chapter.id,
+                pageIndex = page.index,
+                transformTag = "rotate:$rotation",
+            )
+            viewer.transformCache.get(key)?.let {
+                imageSource.close()
+                return it
+            }
+            viewer.transformCache.put(key, ImageUtil.rotateImage(imageSource, rotation))
         } else {
             imageSource
         }
@@ -277,6 +352,19 @@ class PagerPageHolder(
             return imageSource
         }
 
+        val isLTR = (viewer !is R2LPagerViewer) xor viewer.config.invertDoublePages
+        val cacheKey = ReaderTransformCache.buildKey(
+            chapterId = page.chapter.chapter.id,
+            pageIndex = page.index,
+            extraPageIndex = extraPage?.index,
+            transformTag = "merge:$isLTR:${viewer.config.centerMarginType}:${viewer.config.pageCanvasColor}",
+        )
+        viewer.transformCache.get(cacheKey)?.let {
+            imageSource.close()
+            imageSource2.close()
+            return it
+        }
+
         val imageBitmap = decodeImage(imageSource)
         if (imageBitmap == null) {
             imageSource2.close()
@@ -288,6 +376,7 @@ class PagerPageHolder(
 
         scope.launch { progressIndicator?.setProgress(96) }
         if (imageBitmap.height < imageBitmap.width) {
+            if (!imageBitmap.isRecycled) imageBitmap.recycle()
             imageSource2.close()
             page.fullPage = true
             splitDoublePages()
@@ -296,6 +385,7 @@ class PagerPageHolder(
 
         val imageBitmap2 = decodeImage(imageSource2)
         if (imageBitmap2 == null) {
+            if (!imageBitmap.isRecycled) imageBitmap.recycle()
             imageSource2.close()
             extraPage?.fullPage = true
             page.isolatedPage = true
@@ -306,6 +396,8 @@ class PagerPageHolder(
 
         scope.launch { progressIndicator?.setProgress(97) }
         if (imageBitmap2.height < imageBitmap2.width) {
+            if (!imageBitmap.isRecycled) imageBitmap.recycle()
+            if (!imageBitmap2.isRecycled) imageBitmap2.recycle()
             imageSource2.close()
             extraPage?.fullPage = true
             page.isolatedPage = true
@@ -313,14 +405,19 @@ class PagerPageHolder(
             return imageSource
         }
 
-        val isLTR = (viewer !is R2LPagerViewer) xor viewer.config.invertDoublePages
         val centerMargin = calculateCenterMargin(imageBitmap.height, imageBitmap2.height)
 
         imageSource.close()
         imageSource2.close()
 
-        return ImageUtil.mergeBitmaps(imageBitmap, imageBitmap2, isLTR, centerMargin, viewer.config.pageCanvasColor) {
-            updateProgress(it)
+        return try {
+            val merged = ImageUtil.mergeBitmaps(imageBitmap, imageBitmap2, isLTR, centerMargin, viewer.config.pageCanvasColor) {
+                updateProgress(it)
+            }
+            viewer.transformCache.put(cacheKey, merged)
+        } finally {
+            if (!imageBitmap.isRecycled) imageBitmap.recycle()
+            if (!imageBitmap2.isRecycled) imageBitmap2.recycle()
         }
     }
 
@@ -331,7 +428,16 @@ class PagerPageHolder(
             viewer.config.centerMarginType and PagerConfig.CenterMarginType.WIDE_PAGE_CENTER_MARGIN > 0 &&
             !viewer.config.imageCropBorders
         ) {
-            ImageUtil.addHorizontalCenterMargin(imageSource, height, context)
+            val key = ReaderTransformCache.buildKey(
+                chapterId = page.chapter.chapter.id,
+                pageIndex = page.index,
+                transformTag = "wideMargin:$height",
+            )
+            viewer.transformCache.get(key)?.let {
+                imageSource.close()
+                return it
+            }
+            viewer.transformCache.put(key, ImageUtil.addHorizontalCenterMargin(imageSource, height, context))
         } else {
             imageSource
         }
@@ -402,7 +508,16 @@ class PagerPageHolder(
             0
         }
 
-        return ImageUtil.splitInHalf(imageSource, side, sideMargin)
+        val key = ReaderTransformCache.buildKey(
+            chapterId = page.chapter.chapter.id,
+            pageIndex = page.index,
+            transformTag = "splitHalf:$side:$sideMargin",
+        )
+        viewer.transformCache.get(key)?.let {
+            imageSource.close()
+            return it
+        }
+        return viewer.transformCache.put(key, ImageUtil.splitInHalf(imageSource, side, sideMargin))
     }
 
     private fun onPageSplit(page: ReaderPage) {

@@ -5,6 +5,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -111,9 +112,27 @@ private fun ColumnScope.PagerViewerSettings(screenModel: ReaderSettingsScreenMod
     }
     // SY <--
 
+    val guidedView by screenModel.preferences.guidedView().collectAsState()
+    val splitPanels by screenModel.preferences.splitPanels().collectAsState()
+    LaunchedEffect(guidedView) {
+        if (guidedView && screenModel.preferences.splitPanels().get()) {
+            screenModel.preferences.splitPanels().set(false)
+        }
+    }
+    LaunchedEffect(splitPanels) {
+        if (splitPanels && screenModel.preferences.guidedView().get()) {
+            screenModel.preferences.guidedView().set(false)
+        }
+    }
+
     CheckboxItem(
         label = "Guided View (Smart Panel Zoom)",
         pref = screenModel.preferences.guidedView(),
+    )
+
+    CheckboxItem(
+        label = "Split panels into pages",
+        pref = screenModel.preferences.splitPanels(),
     )
 
     CheckboxItem(

@@ -19,6 +19,7 @@ import com.shinku.reader.ui.reader.model.InsertPage
 import com.shinku.reader.ui.reader.model.ReaderItem
 import com.shinku.reader.ui.reader.model.ReaderPage
 import com.shinku.reader.ui.reader.model.ViewerChapters
+import com.shinku.reader.ui.reader.viewer.ReaderTransformCache
 import com.shinku.reader.ui.reader.viewer.Viewer
 import com.shinku.reader.ui.reader.viewer.ViewerNavigation.NavigationRegion
 import kotlinx.coroutines.MainScope
@@ -35,6 +36,8 @@ abstract class PagerViewer(val activity: ReaderActivity) : Viewer {
     val downloadManager: DownloadManager by injectLazy()
 
     val scope = MainScope()
+
+    val transformCache = ReaderTransformCache()
 
     /**
      * View pager used by this viewer. It's abstract to implement L2R, R2L and vertical pagers on
@@ -142,6 +145,12 @@ abstract class PagerViewer(val activity: ReaderActivity) : Viewer {
             }
         }
 
+        config.splitPanelsChangedListener = { enabled ->
+            if (!enabled) {
+                cleanupPageSplit()
+            }
+        }
+
         config.reloadChapterListener = {
             activity.reloadChapters(it)
         }
@@ -159,6 +168,7 @@ abstract class PagerViewer(val activity: ReaderActivity) : Viewer {
     override fun destroy() {
         super.destroy()
         scope.cancel()
+        transformCache.clear()
         pager.clearOnPageChangeListeners()
         pager.adapter = null
     }
@@ -513,6 +523,12 @@ abstract class PagerViewer(val activity: ReaderActivity) : Viewer {
         activity.runOnUiThread {
             // Need to insert on UI thread else images will go blank
             adapter.onPageSplit(currentPage, newPage)
+        }
+    }
+
+    fun onPageSplitPanels(currentPage: ReaderPage, newPages: List<InsertPage>) {
+        activity.runOnUiThread {
+            adapter.onPageSplitPanels(currentPage, newPages)
         }
     }
 

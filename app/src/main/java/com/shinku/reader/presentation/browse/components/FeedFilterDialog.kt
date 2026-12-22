@@ -43,6 +43,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.shinku.reader.domain.manga.model.Manga as DomainManga
 import com.shinku.reader.domain.source.model.FeedSavedSearch
 import com.shinku.reader.i18n.MR
 import com.shinku.reader.presentation.browse.FeedItemUI
@@ -50,6 +51,7 @@ import com.shinku.reader.presentation.core.components.SanctuaryOverlineBadge
 import com.shinku.reader.presentation.core.i18n.stringResource
 import com.shinku.reader.presentation.core.theme.SanctuaryBrushes
 import com.shinku.reader.presentation.core.theme.SanctuaryShapes
+import com.shinku.reader.ui.browse.feed.ContentFilterConfig
 import com.shinku.reader.util.system.LocaleHelper
 
 @Composable
@@ -57,10 +59,12 @@ fun FeedFilterDialog(
     currentSourceFilter: String,
     currentLanguageFilter: String,
     currentShowSourceFeeds: Boolean,
+    currentContentFilter: ContentFilterConfig = ContentFilterConfig(),
+    loadedTitles: List<DomainManga> = emptyList(),
     customFeeds: List<FeedItemUI>?,
     enabledLanguages: Set<String>,
     onDismiss: () -> Unit,
-    onApply: (sourceFilter: String, languageFilter: String, showSourceFeeds: Boolean) -> Unit,
+    onApply: (sourceFilter: String, languageFilter: String, showSourceFeeds: Boolean, contentFilter: ContentFilterConfig) -> Unit,
     onAddFeed: () -> Unit,
     onDeleteFeed: (FeedSavedSearch) -> Unit,
     onManageCategories: (() -> Unit)? = null,
@@ -68,6 +72,7 @@ fun FeedFilterDialog(
     var sourceFilter by remember { mutableStateOf(currentSourceFilter) }
     var languageFilter by remember { mutableStateOf(currentLanguageFilter) }
     var showSourceFeeds by remember { mutableStateOf(currentShowSourceFeeds) }
+    var contentFilter by remember { mutableStateOf(currentContentFilter) }
     val context = LocalContext.current
 
     AlertDialog(
@@ -346,11 +351,19 @@ fun FeedFilterDialog(
                         )
                     }
                 }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                FeedContentFilterSection(
+                    config = contentFilter,
+                    loadedTitles = loadedTitles,
+                    onChange = { contentFilter = it },
+                )
             }
         },
         confirmButton = {
             TextButton(
-                onClick = { onApply(sourceFilter, languageFilter, showSourceFeeds) },
+                onClick = { onApply(sourceFilter, languageFilter, showSourceFeeds, contentFilter) },
             ) {
                 Text(text = "Apply", fontWeight = FontWeight.Bold)
             }

@@ -1,5 +1,13 @@
 # ShinKu Changelog
 
+## 2.8.13-preview.1 (2026-12-23)
+
+- **Inline Suggestions on Manga Details (#98).** Added a horizontal **Suggestions** carousel and **See Recommendations** button directly on the Manga Details screen, powered by source-native, AniList, and MyAnimeList recommenders without requiring AI configuration.
+- **Split Panels reader mode & Zoom Start "Off" (#87).** Added an **Off** option to **Zoom start position** and a **Split panels into pages** toggle in Pager reader settings that crops bordered panels into scrollable subpages using dense pixel-array detection without unwanted zooming.
+- **Reader page transform optimizations (#75).** Added bounded `inSampleSize` decoding, standardized JPEG q90 re-encoding, ensured merged and transformed bitmaps are recycled, and added a memory-bounded `ReaderTransformCache` across Pager and Webtoon viewers.
+- **Export chapter to PDF (#95).** Added **Export PDF** for downloaded chapters using Android `PdfDocument` and Storage Access Framework (SAF), featuring a title page, single-bitmap memory bounds, cancellable progress with partial-file cleanup, and a non-backup notice.
+- **Honest Discover content filters & explainable local recommendations (#89, #90).** Added Safe-Mode presets, declared Media Type filters, explicit "No Data" handling, AI-declared tag filtering with live coverage previews, recency-weighted local recommendation scoring with `"Why"` section subtitles, and computable local sort orders.
+
 ## 2.8.12 (2026-12-22)
 
 - **Guided View and reader stability.** Fixed Right-to-Left and Left-to-Right panel stepping and reading-order sorting, first/last-page panel navigation, `navigateToPan` conflicts, cached-page panel resets, TimSort panel-comparator crashes, `onImageLoadError` recursion crashes, `HttpPageLoader` duplicate page downloads, and `ArchivePageLoader` close races and subfolder collisions.

@@ -1,6 +1,12 @@
 package com.shinku.reader.ui.reader.model
 
-class InsertPage(val parent: ReaderPage) : ReaderPage(parent.index, parent.url, parent.imageUrl) {
+import android.graphics.RectF
+
+class InsertPage(
+    val parent: ReaderPage,
+    val panelIndex: Int = 0,
+    val panelRect: RectF? = null,
+) : ReaderPage(parent.index, parent.url, parent.imageUrl) {
 
     override var chapter: ReaderChapter = parent.chapter
 

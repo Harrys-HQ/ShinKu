@@ -162,13 +162,20 @@ fun Screen.feedTab(): TabContent {
                             currentSourceFilter = screenModel.shinkuPreferences.feedSourceFilter().get(),
                             currentLanguageFilter = screenModel.shinkuPreferences.feedLanguageFilter().get(),
                             currentShowSourceFeeds = screenModel.shinkuPreferences.feedShowSourceFeeds().get(),
+                            currentContentFilter = screenModel.currentContentFilter(),
+                            loadedTitles = state.loadedTitles(),
                             customFeeds = state.items,
                             enabledLanguages = screenModel.sourcePreferences.enabledLanguages().get(),
                             onDismiss = screenModel::dismissDialog,
-                            onApply = { sourceFilter, languageFilter, showSourceFeeds ->
+                            onApply = { sourceFilter, languageFilter, showSourceFeeds, contentFilter ->
                                 screenModel.shinkuPreferences.feedSourceFilter().set(sourceFilter)
                                 screenModel.shinkuPreferences.feedLanguageFilter().set(languageFilter)
                                 screenModel.shinkuPreferences.feedShowSourceFeeds().set(showSourceFeeds)
+                                screenModel.shinkuPreferences.feedSafeMode().set(contentFilter.safeMode.prefValue)
+                                screenModel.shinkuPreferences.feedMediaTypeFilter().set(contentFilter.mediaType.prefValue)
+                                screenModel.shinkuPreferences.feedIncludeNoData().set(contentFilter.includeNoData)
+                                screenModel.shinkuPreferences.feedHideAiDeclared().set(contentFilter.hideAiDeclared)
+                                screenModel.shinkuPreferences.feedSortOrder().set(contentFilter.sortOrder.prefValue)
                                 screenModel.dismissDialog()
                                 screenModel.init(force = true)
                             },

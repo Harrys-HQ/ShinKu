@@ -220,6 +220,7 @@ open class ReaderPageImageView @JvmOverloads constructor(
         val config = config
         if (config != null &&
             config.landscapeZoom &&
+            config.zoomStartPosition != ZoomStartPosition.OFF &&
             config.minimumScaleType == SCALE_TYPE_CENTER_INSIDE &&
             sWidth > sHeight &&
             scale == minScale
@@ -229,6 +230,7 @@ open class ReaderPageImageView @JvmOverloads constructor(
                     ZoomStartPosition.LEFT -> if (forward) PointF(0F, 0F) else PointF(sWidth.toFloat(), 0F)
                     ZoomStartPosition.RIGHT -> if (forward) PointF(sWidth.toFloat(), 0F) else PointF(0F, 0F)
                     ZoomStartPosition.CENTER -> center
+                    ZoomStartPosition.OFF -> return@postDelayed
                 }
 
                 val targetScale = height.toFloat() / sHeight.toFloat()
@@ -437,7 +439,7 @@ open class ReaderPageImageView @JvmOverloads constructor(
             ZoomStartPosition.LEFT -> setScaleAndCenter(scale, PointF(0F, 0F))
             ZoomStartPosition.RIGHT -> setScaleAndCenter(scale, PointF(sWidth.toFloat(), 0F))
             ZoomStartPosition.CENTER -> setScaleAndCenter(scale, center)
-            null -> {}
+            ZoomStartPosition.OFF, null -> {}
         }
     }
 
@@ -656,6 +658,7 @@ open class ReaderPageImageView @JvmOverloads constructor(
         LEFT,
         CENTER,
         RIGHT,
+        OFF,
     }
 
     private fun ensureTranslationOverlay(targetPage: ReaderPage? = null) {

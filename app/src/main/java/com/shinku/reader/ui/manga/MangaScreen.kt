@@ -61,6 +61,8 @@ import com.shinku.reader.presentation.manga.DuplicateMangaDialog
 import com.shinku.reader.presentation.manga.EditCoverAction
 import com.shinku.reader.presentation.manga.MangaScreen
 import com.shinku.reader.presentation.manga.components.DeleteChaptersDialog
+import com.shinku.reader.presentation.manga.components.ExportPdfConfirmDialog
+import com.shinku.reader.presentation.manga.components.ExportPdfProgressDialog
 import com.shinku.reader.presentation.manga.components.MangaCoverDialog
 import com.shinku.reader.presentation.manga.components.ScanlatorFilterDialog
 import com.shinku.reader.presentation.manga.components.SetIntervalDialog
@@ -130,6 +132,16 @@ class MangaScreen(
 
         val successState = state as MangaScreenModel.State.Success
         val isHttpSource = remember { successState.source is HttpSource }
+        var pendingPdfChapter by remember { mutableStateOf<Chapter?>(null) }
+        val exportPdfLauncher = rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.CreateDocument("application/pdf"),
+        ) { uri ->
+            val chapterToExport = pendingPdfChapter
+            pendingPdfChapter = null
+            if (uri != null && chapterToExport != null) {
+                screenModel.startExportPdf(chapterToExport, uri)
+            }
+        }
 
         LaunchedEffect(successState.manga, screenModel.source) {
             if (isHttpSource) {
@@ -244,6 +256,14 @@ class MangaScreen(
             onRecommendClicked = {
                 openRecommends(navigator, screenModel.source?.getMainSource(), successState.manga)
             },
+            onSuggestionClicked = { manga ->
+                navigator.push(
+                    when (manga.source) {
+                        -1L -> SourcesScreen(SourcesScreen.SmartSearchConfig(manga.ogTitle))
+                        else -> MangaScreen(manga.id, true)
+                    },
+                )
+            },
             onVibeClicked = screenModel::findSimilarVibes,
             onMergedSettingsClicked = screenModel::showEditMergedSettingsDialog,
             onMergeClicked = { openSmartSearch(navigator, successState.manga) },
@@ -259,6 +279,7 @@ class MangaScreen(
             onMultiMarkAsReadClicked = screenModel::markChaptersRead,
             onMarkPreviousAsReadClicked = screenModel::markPreviousChapterRead,
             onMultiDeleteClicked = screenModel::showDeleteChapterDialog,
+            onExportPdfClicked = screenModel::showExportPdfDialog,
             onChapterSwipe = screenModel::chapterSwipe,
             onChapterSelected = screenModel::toggleSelection,
             onAllChapterSelected = screenModel::toggleAllSelection,
@@ -472,6 +493,31 @@ class MangaScreen(
                     onDismissRequest = screenModel::dismissDialog,
                     onDeleteClick = screenModel::deleteMerge,
                     onPositiveClick = screenModel::updateMergeSettings,
+                )
+            }
+            is MangaScreenModel.Dialog.ExportPdfConfirm -> {
+                ExportPdfConfirmDialog(
+                    chapterName = dialog.chapter.name,
+                    pageCount = dialog.pageCount,
+                    onDismissRequest = screenModel::dismissDialog,
+                    onConfirm = {
+                        pendingPdfChapter = dialog.chapter
+                        screenModel.dismissDialog()
+                        exportPdfLauncher.launch(
+                            com.shinku.reader.data.export.ChapterPdfExporter.sanitizeFileName(
+                                successState.manga.title,
+                                dialog.chapter.name,
+                            ),
+                        )
+                    },
+                )
+            }
+            is MangaScreenModel.Dialog.ExportPdfProgress -> {
+                ExportPdfProgressDialog(
+                    chapterName = dialog.chapterName,
+                    current = dialog.current,
+                    total = dialog.total,
+                    onCancel = screenModel::cancelExportPdf,
                 )
             }
             // SY <--

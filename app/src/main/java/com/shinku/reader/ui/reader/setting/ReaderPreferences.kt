@@ -74,6 +74,8 @@ class ReaderPreferences(
 
     fun guidedView() = preferenceStore.getBoolean("guided_view", false)
 
+    fun splitPanels() = preferenceStore.getBoolean("split_panels", false)
+
     fun cropBordersWebtoon() = preferenceStore.getBoolean("crop_borders_webtoon", false)
 
     fun webtoonSidePadding() = preferenceStore.getInt("webtoon_side_padding", WEBTOON_PADDING_MIN)
@@ -254,6 +256,7 @@ class ReaderPreferences(
             MR.strings.zoom_start_left,
             MR.strings.zoom_start_right,
             MR.strings.zoom_start_center,
+            MR.strings.off,
         )
 
         val ColorFilterMode = buildList {

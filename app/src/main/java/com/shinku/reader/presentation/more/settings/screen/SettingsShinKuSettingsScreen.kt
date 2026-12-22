@@ -735,6 +735,23 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
                     preference = readerPreferences.guidedView(),
                     title = "Guided View (Smart Panel Zoom)",
                     subtitle = "Automatically detect and zoom into manga panels for a more focused reading experience.",
+                    onValueChanged = { enabled ->
+                        if (enabled) {
+                            readerPreferences.splitPanels().set(false)
+                        }
+                        true
+                    },
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = readerPreferences.splitPanels(),
+                    title = "Split panels into pages",
+                    subtitle = "Split manga pages into individual panel subpages to scroll without zooming.",
+                    onValueChanged = { enabled ->
+                        if (enabled) {
+                            readerPreferences.guidedView().set(false)
+                        }
+                        true
+                    },
                 ),
             ),
         )

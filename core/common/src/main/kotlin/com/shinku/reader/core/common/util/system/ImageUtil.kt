@@ -285,11 +285,30 @@ object ImageUtil {
         return options.outWidth > options.outHeight
     }
 
+    private const val TRANSFORM_JPEG_QUALITY = 90
+
+    internal fun calculateSampleSize(srcWidth: Int, srcHeight: Int, maxDim: Int): Int =
+        com.shinku.reader.core.common.util.system.calculateSampleSize(srcWidth, srcHeight, maxDim)
+
+    fun defaultTransformMaxDim(): Int = max(getDisplayMaxHeightInPx * 2, 2048)
+
+    fun decodeSampledBitmap(
+        imageSource: BufferedSource,
+        maxDim: Int = defaultTransformMaxDim(),
+    ): Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeStream(imageSource.peek().inputStream(), null, bounds)
+        val options = BitmapFactory.Options().apply {
+            inSampleSize = calculateSampleSize(bounds.outWidth, bounds.outHeight, maxDim)
+        }
+        return BitmapFactory.decodeStream(imageSource.inputStream(), null, options)
+    }
+
     /**
      * Extract the 'side' part from [BufferedSource] and return it as [BufferedSource].
      */
     fun splitInHalf(imageSource: BufferedSource, side: Side, sidePadding: Int): BufferedSource {
-        val imageBitmap = BitmapFactory.decodeStream(imageSource.inputStream())
+        val imageBitmap = decodeSampledBitmap(imageSource) ?: return imageSource
         var half: Bitmap? = null
         try {
             val height = imageBitmap.height
@@ -307,7 +326,7 @@ object ImageUtil {
                 drawBitmap(imageBitmap, part, singlePage, null)
             }
             val output = Buffer()
-            halfBitmap.compress(Bitmap.CompressFormat.JPEG, 100, output.outputStream())
+            halfBitmap.compress(Bitmap.CompressFormat.JPEG, TRANSFORM_JPEG_QUALITY, output.outputStream())
 
             return output
         } finally {
@@ -317,14 +336,14 @@ object ImageUtil {
     }
 
     fun rotateImage(imageSource: BufferedSource, degrees: Float): BufferedSource {
-        val imageBitmap = BitmapFactory.decodeStream(imageSource.inputStream())
+        val imageBitmap = decodeSampledBitmap(imageSource) ?: return imageSource
         var rotated: Bitmap? = null
         try {
             val rotatedBitmap = rotateBitMap(imageBitmap, degrees)
             rotated = rotatedBitmap
 
             val output = Buffer()
-            rotatedBitmap.compress(Bitmap.CompressFormat.JPEG, 100, output.outputStream())
+            rotatedBitmap.compress(Bitmap.CompressFormat.JPEG, TRANSFORM_JPEG_QUALITY, output.outputStream())
 
             return output
         } finally {
@@ -339,11 +358,65 @@ object ImageUtil {
     }
 
     /**
+     * Crop a panel rectangle from [bitmap] with optional [paddingFraction] overlap and encode as JPEG.
+     * Does not recycle the caller's [bitmap].
+     */
+    fun cropBitmapRect(
+        bitmap: Bitmap,
+        left: Float,
+        top: Float,
+        right: Float,
+        bottom: Float,
+        paddingFraction: Float = 0.04f,
+    ): BufferedSource {
+        val padX = (right - left) * paddingFraction
+        val padY = (bottom - top) * paddingFraction
+        val cropLeft = (left - padX).toInt().coerceIn(0, (bitmap.width - 1).coerceAtLeast(0))
+        val cropTop = (top - padY).toInt().coerceIn(0, (bitmap.height - 1).coerceAtLeast(0))
+        val cropRight = (right + padX).toInt().coerceIn(cropLeft + 1, bitmap.width)
+        val cropBottom = (bottom + padY).toInt().coerceIn(cropTop + 1, bitmap.height)
+        val cropWidth = (cropRight - cropLeft).coerceAtLeast(1)
+        val cropHeight = (cropBottom - cropTop).coerceAtLeast(1)
+
+        var cropped: Bitmap? = null
+        try {
+            val croppedBitmap = Bitmap.createBitmap(bitmap, cropLeft, cropTop, cropWidth, cropHeight)
+            cropped = croppedBitmap
+            val output = Buffer()
+            croppedBitmap.compress(Bitmap.CompressFormat.JPEG, TRANSFORM_JPEG_QUALITY, output.outputStream())
+            return output
+        } finally {
+            if (cropped != null && cropped !== bitmap && !cropped.isRecycled) {
+                cropped.recycle()
+            }
+        }
+    }
+
+    /**
+     * Decode [imageSource] and crop the given rectangle with optional [paddingFraction] overlap.
+     */
+    fun cropRect(
+        imageSource: BufferedSource,
+        left: Float,
+        top: Float,
+        right: Float,
+        bottom: Float,
+        paddingFraction: Float = 0.04f,
+    ): BufferedSource {
+        val imageBitmap = decodeSampledBitmap(imageSource) ?: return imageSource
+        return try {
+            cropBitmapRect(imageBitmap, left, top, right, bottom, paddingFraction)
+        } finally {
+            if (!imageBitmap.isRecycled) imageBitmap.recycle()
+        }
+    }
+
+    /**
      * Split the image into left and right parts, then merge them into a
      * new vertically-aligned image.
      */
     fun splitAndMerge(imageSource: BufferedSource, upperSide: Side): BufferedSource {
-        val imageBitmap = BitmapFactory.decodeStream(imageSource.inputStream())
+        val imageBitmap = decodeSampledBitmap(imageSource) ?: return imageSource
         var result: Bitmap? = null
         try {
             val height = imageBitmap.height
@@ -369,7 +442,7 @@ object ImageUtil {
             }
 
             val output = Buffer()
-            merged.compress(Bitmap.CompressFormat.JPEG, 100, output.outputStream())
+            merged.compress(Bitmap.CompressFormat.JPEG, TRANSFORM_JPEG_QUALITY, output.outputStream())
             return output
         } finally {
             if (result != null && !result.isRecycled) result.recycle()
@@ -418,7 +491,7 @@ object ImageUtil {
             }
 
             val output = Buffer()
-            padded.compress(Bitmap.CompressFormat.JPEG, 100, output.outputStream())
+            padded.compress(Bitmap.CompressFormat.JPEG, TRANSFORM_JPEG_QUALITY, output.outputStream())
             return output
         } finally {
             if (result != null && !result.isRecycled) result.recycle()
@@ -994,31 +1067,35 @@ object ImageUtil {
         val maxHeight = max(height, height2)
 
         val result = Bitmap.createBitmap(width + width2 + centerMargin, max(height, height2), Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(result)
-        canvas.drawColor(background)
-        val upperPart = Rect(
-            if (isLTR) 0 else width2 + centerMargin,
-            (maxHeight - height) / 2,
-            (if (isLTR) 0 else width2 + centerMargin) + width,
-            height + (maxHeight - height) / 2,
-        )
+        return try {
+            val canvas = Canvas(result)
+            canvas.drawColor(background)
+            val upperPart = Rect(
+                if (isLTR) 0 else width2 + centerMargin,
+                (maxHeight - height) / 2,
+                (if (isLTR) 0 else width2 + centerMargin) + width,
+                height + (maxHeight - height) / 2,
+            )
 
-        canvas.drawBitmap(imageBitmap, imageBitmap.rect, upperPart, null)
-        progressCallback?.invoke(98)
-        val bottomPart = Rect(
-            if (!isLTR) 0 else width + centerMargin,
-            (maxHeight - height2) / 2,
-            (if (!isLTR) 0 else width + centerMargin) + width2,
-            height2 + (maxHeight - height2) / 2,
-        )
+            canvas.drawBitmap(imageBitmap, imageBitmap.rect, upperPart, null)
+            progressCallback?.invoke(98)
+            val bottomPart = Rect(
+                if (!isLTR) 0 else width + centerMargin,
+                (maxHeight - height2) / 2,
+                (if (!isLTR) 0 else width + centerMargin) + width2,
+                height2 + (maxHeight - height2) / 2,
+            )
 
-        canvas.drawBitmap(imageBitmap2, imageBitmap2.rect, bottomPart, null)
-        progressCallback?.invoke(99)
+            canvas.drawBitmap(imageBitmap2, imageBitmap2.rect, bottomPart, null)
+            progressCallback?.invoke(99)
 
-        val output = Buffer()
-        result.compress(Bitmap.CompressFormat.JPEG, 100, output.outputStream())
-        progressCallback?.invoke(100)
-        return output
+            val output = Buffer()
+            result.compress(Bitmap.CompressFormat.JPEG, TRANSFORM_JPEG_QUALITY, output.outputStream())
+            progressCallback?.invoke(100)
+            output
+        } finally {
+            if (!result.isRecycled) result.recycle()
+        }
     }
 
     private val Bitmap.rect: Rect
@@ -1028,3 +1105,12 @@ object ImageUtil {
 
 val getDisplayMaxHeightInPx: Int
     get() = Resources.getSystem().displayMetrics.let { max(it.heightPixels, it.widthPixels) }
+
+internal fun calculateSampleSize(srcWidth: Int, srcHeight: Int, maxDim: Int): Int {
+    if (srcWidth <= 0 || srcHeight <= 0 || maxDim <= 0) return 1
+    var sampleSize = 1
+    while (srcWidth / sampleSize > maxDim || srcHeight / sampleSize > maxDim) {
+        sampleSize *= 2
+    }
+    return sampleSize
+}

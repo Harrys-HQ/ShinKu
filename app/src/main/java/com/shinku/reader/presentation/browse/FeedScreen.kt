@@ -334,7 +334,7 @@ fun FeedScreen(
                                     )
                                     DiscoverSectionHeader(
                                         title = title,
-                                        subtitle = stringResource(MR.strings.discover_suggestions_local),
+                                        subtitle = section.summaryReason ?: stringResource(MR.strings.discover_suggestions_local),
                                         onSeeAllClick = { onSeeAllTitles(title, section.titles, "personalized", "") },
                                     )
                                     DiscoverMangaRow(

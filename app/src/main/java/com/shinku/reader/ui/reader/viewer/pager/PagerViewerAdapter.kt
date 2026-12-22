@@ -96,7 +96,7 @@ class PagerViewerAdapter(private val viewer: PagerViewer) : ViewPagerAdapter() {
             // Insert preprocessed pages into current page list. Pages of the adjacent chapters are split too, and
             // placed by their index, so only this chapter's belong here.
             preprocessed.filter { it.chapter.chapter.id == chapters.currChapter.chapter.id }
-                .sortedByDescending { it.index }
+                .sortedWith(compareByDescending<InsertPage> { it.index }.thenByDescending { it.panelIndex })
                 .forEach { page ->
                     if (lastPage.index == page.index) {
                         insertPageLastPage = page
@@ -220,6 +220,39 @@ class PagerViewerAdapter(private val viewer: PagerViewer) : ViewPagerAdapter() {
         }
 
         joinedItems.add(placeAtIndex, newPage to null)
+
+        notifyDataSetChanged()
+    }
+
+    fun onPageSplitPanels(currentPage: Any?, newPages: List<InsertPage>) {
+        if (currentPage !is ReaderPage || newPages.isEmpty()) return
+
+        if (currentPage.chapter.chapter.id != currentChapter?.chapter?.id) {
+            val missing = newPages.filter { candidate ->
+                preprocessed.none {
+                    it.chapter.chapter.id == candidate.chapter.chapter.id &&
+                        it.index == candidate.index &&
+                        it.panelIndex == candidate.panelIndex
+                }
+            }
+            if (missing.isNotEmpty()) {
+                preprocessed = preprocessed + missing
+            }
+            return
+        }
+
+        val currentIndex = joinedItems.indexOfFirst { it.first === currentPage }
+        if (currentIndex == -1) return
+
+        if (joinedItems.any { (it.first as? InsertPage)?.parent === currentPage }) {
+            return
+        }
+
+        if (viewer is L2RPagerViewer || viewer is VerticalPagerViewer) {
+            joinedItems.addAll(currentIndex + 1, newPages.map { it to null })
+        } else {
+            joinedItems.addAll(currentIndex, newPages.reversed().map { it to null })
+        }
 
         notifyDataSetChanged()
     }

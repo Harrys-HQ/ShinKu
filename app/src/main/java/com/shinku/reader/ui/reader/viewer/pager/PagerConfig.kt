@@ -35,6 +35,10 @@ class PagerConfig(
 
     var dualPageSplitChangedListener: ((Boolean) -> Unit)? = null
 
+    var splitPanels = false
+
+    var splitPanelsChangedListener: ((Boolean) -> Unit)? = null
+
     var reloadChapterListener: ((Boolean) -> Unit)? = null
 
     var imageScaleType = 1
@@ -58,7 +62,9 @@ class PagerConfig(
     var shiftDoublePage = false
 
     var doublePages =
-        readerPreferences.pageLayout().get() == PageLayout.DOUBLE_PAGES && !readerPreferences.dualPageSplitPaged().get()
+        readerPreferences.pageLayout().get() == PageLayout.DOUBLE_PAGES &&
+            !readerPreferences.dualPageSplitPaged().get() &&
+            !readerPreferences.splitPanels().get()
         set(value) {
             field = value
             if (!value) {
@@ -117,19 +123,37 @@ class PagerConfig(
                 {
                     dualPageSplit = it
                     if (!autoDoublePages) {
-                        doublePages = readerPreferences.pageLayout().get() == PageLayout.DOUBLE_PAGES && !it
+                        doublePages = readerPreferences.pageLayout().get() == PageLayout.DOUBLE_PAGES && !it && !splitPanels
                     }
                 },
                 {
                     imagePropertyChangedListener?.invoke()
                     if (!autoDoublePages) {
-                        doublePages = readerPreferences.pageLayout().get() == PageLayout.DOUBLE_PAGES && !it
+                        doublePages = readerPreferences.pageLayout().get() == PageLayout.DOUBLE_PAGES && !it && !splitPanels
                     }
                     // doublePages was already recomputed in the assignment pass, so the
                     // previous value cannot be compared here - rejoin items unconditionally
                     // like a layout change does.
                     reloadChapterListener?.invoke(doublePages)
                     dualPageSplitChangedListener?.invoke(it)
+                },
+            )
+
+        readerPreferences.splitPanels()
+            .register(
+                {
+                    splitPanels = it
+                    if (!autoDoublePages) {
+                        doublePages = readerPreferences.pageLayout().get() == PageLayout.DOUBLE_PAGES && !dualPageSplit && !it
+                    }
+                },
+                {
+                    imagePropertyChangedListener?.invoke()
+                    if (!autoDoublePages) {
+                        doublePages = readerPreferences.pageLayout().get() == PageLayout.DOUBLE_PAGES && !dualPageSplit && !it
+                    }
+                    reloadChapterListener?.invoke(doublePages)
+                    splitPanelsChangedListener?.invoke(it)
                 },
             )
 
@@ -205,6 +229,9 @@ class PagerConfig(
             // Right
             3 -> ReaderPageImageView.ZoomStartPosition.RIGHT
             // Center
+            4 -> ReaderPageImageView.ZoomStartPosition.CENTER
+            // Off
+            5 -> ReaderPageImageView.ZoomStartPosition.OFF
             else -> ReaderPageImageView.ZoomStartPosition.CENTER
         }
     }

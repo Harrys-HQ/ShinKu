@@ -86,6 +86,18 @@ class ShinKuPreferences(
 
     fun feedShowSourceFeeds() = preferenceStore.getBoolean("pref_feed_show_source_feeds", true)
 
+    fun feedSafeMode() = preferenceStore.getString("pref_feed_safe_mode", "off")
+
+    fun feedMediaTypeFilter() = preferenceStore.getString("pref_feed_media_type", "all")
+
+    fun feedIncludeNoData() = preferenceStore.getBoolean("pref_feed_include_no_data", true)
+
+    fun feedHideAiDeclared() = preferenceStore.getBoolean("pref_feed_hide_ai_declared", false)
+
+    fun feedSortOrder() = preferenceStore.getString("pref_feed_sort_order", "relevance")
+
+    fun feedRecHalfLifeDays() = preferenceStore.getInt("pref_feed_rec_half_life_days", 30)
+
     fun showHeroJumpBack() = preferenceStore.getBoolean("pref_show_hero_jump_back", true)
 
     fun autoHideBottomBar() = preferenceStore.getBoolean("pref_auto_hide_bottom_bar", true)

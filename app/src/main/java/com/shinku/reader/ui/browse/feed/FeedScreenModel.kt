@@ -309,6 +309,7 @@ open class FeedScreenModel(
                 if (recommendedManga.isNotEmpty()) {
                     val localManga = networkToLocalManga(recommendedManga)
                         .sortedBy { it.id in libraryIds }
+                        .applyContentFilter()
                     mutableState.updateIfActive { it.copy(recommendations = localManga.toImmutableList()) }
                 }
             }
@@ -449,8 +450,8 @@ open class FeedScreenModel(
                                 .sortedBy { it.id in libraryIds }.take(15)
                             mutableState.updateIfActive {
                                 it.copy(
-                                    featuredManga = featured.ifEmpty { it.featuredManga }.toImmutableList(),
-                                    forYouManga = forYou.toImmutableList(),
+                                    featuredManga = featured.applyContentFilter().ifEmpty { it.featuredManga }.toImmutableList(),
+                                    forYouManga = forYou.applyContentFilter().toImmutableList(),
                                     isLibraryFallback = false,
                                 )
                             }
@@ -498,12 +499,30 @@ open class FeedScreenModel(
                         val featured = it.featuredManga.distinctBy { title -> identities[title.id] ?: title.id }
                         val featuredIds = featured.mapTo(hashSetOf()) { title -> identities[title.id] ?: title.id }
                         it.copy(
-                            featuredManga = featured.toImmutableList(),
+                            featuredManga = featured.applyContentFilter().toImmutableList(),
                             forYouManga = it.forYouManga
                                 .distinctBy { title -> identities[title.id] ?: title.id }
                                 .filterNot { title -> (identities[title.id] ?: title.id) in featuredIds }
+                                .applyContentFilter()
+                                .let { list ->
+                                    val order = currentContentFilter().sortOrder
+                                    if (order == FeedSortOrder.RELEVANCE) list else sortFeedTitles(list, order, seed = System.currentTimeMillis() / 86_400_000L)
+                                }
                                 .toImmutableList(),
-                            personalizedSections = personalizedSections(candidates, libraryManga, recent, bestGenres, identities),
+                            personalizedSections = personalizedSections(
+                                candidates = candidates,
+                                library = libraryManga,
+                                readingHistory = recent,
+                                preferredTags = bestGenres,
+                                identities = identities,
+                                weights = RecommendationWeights(halfLifeDays = shinkuPreferences.feedRecHalfLifeDays().get().toDouble()),
+                                sortOrder = currentContentFilter().sortOrder,
+                            )
+                                .mapNotNull { section ->
+                                    val filtered = section.titles.applyContentFilter()
+                                    if (filtered.isEmpty()) null else section.copy(titles = filtered.toImmutableList())
+                                }
+                                .toImmutableList(),
                         )
                     }
                     if (state.value.featuredManga.isEmpty()) fallbackToLibraryFeatured(libraryManga)
@@ -540,9 +559,9 @@ open class FeedScreenModel(
 
         mutableState.updateIfActive {
             it.copy(
-                featuredManga = featured.toImmutableList(),
-                forYouManga = forYou.toImmutableList(),
-                genreSections = offlineGenreMap.toImmutableMap(),
+                featuredManga = featured.applyContentFilter().toImmutableList(),
+                forYouManga = forYou.applyContentFilter().toImmutableList(),
+                genreSections = offlineGenreMap.mapValues { (_, list) -> list.applyContentFilter().toImmutableList() }.toImmutableMap(),
                 isLibraryFallback = true,
             )
         }
@@ -622,7 +641,7 @@ open class FeedScreenModel(
 
         if (results.isNotEmpty()) {
             mutableState.updateIfActive {
-                it.copy(genreSections = results.toMap().toImmutableMap())
+                it.copy(genreSections = results.toMap().mapValues { (_, list) -> list.applyContentFilter().toImmutableList() }.toImmutableMap())
             }
         }
     }
@@ -673,14 +692,14 @@ open class FeedScreenModel(
                             }
                         }.getOrDefault(emptyList())
                     }
-                    mutableState.updateIfActive { it.copy(selectedGenreManga = finalGenreManga.toImmutableList(), isLoadingGenre = false) }
+                    mutableState.updateIfActive { it.copy(selectedGenreManga = finalGenreManga.applyContentFilter().toImmutableList(), isLoadingGenre = false) }
                 } else {
                     val offlineManga = runCatchingCancellable {
                         getLibraryManga.await().map { it.manga }.filter { manga ->
                             manga.genre.orEmpty().any { it.contains(genre, ignoreCase = true) }
                         }
                     }.getOrDefault(emptyList())
-                    mutableState.updateIfActive { it.copy(selectedGenreManga = offlineManga.toImmutableList(), isLoadingGenre = false) }
+                    mutableState.updateIfActive { it.copy(selectedGenreManga = offlineManga.applyContentFilter().toImmutableList(), isLoadingGenre = false) }
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -936,7 +955,9 @@ open class FeedScreenModel(
 
                     val result = withIOContext {
                         itemUI.copy(
-                            results = networkToLocalManga(page.take(20).map { it.toDomainManga(itemUI.source!!.id) }).toImmutableList(),
+                            results = networkToLocalManga(page.take(20).map { it.toDomainManga(itemUI.source!!.id) })
+                                .applyContentFilter()
+                                .toImmutableList(),
                         )
                     }
 
@@ -973,6 +994,22 @@ open class FeedScreenModel(
                     value = manga
                 }
         }
+    }
+
+    fun currentContentFilter(): ContentFilterConfig {
+        return ContentFilterConfig(
+            safeMode = SafeModePreset.fromPref(shinkuPreferences.feedSafeMode().get()),
+            mediaType = MediaTypeFilter.fromPref(shinkuPreferences.feedMediaTypeFilter().get()),
+            includeNoData = shinkuPreferences.feedIncludeNoData().get(),
+            hideAiDeclared = shinkuPreferences.feedHideAiDeclared().get(),
+            sortOrder = FeedSortOrder.fromPref(shinkuPreferences.feedSortOrder().get()),
+        )
+    }
+
+    private fun List<DomainManga>.applyContentFilter(): List<DomainManga> {
+        val config = currentContentFilter()
+        if (!config.isActive) return this
+        return filter { FeedContentFilter.matches(it, config) }
     }
 
     fun dismissDialog() {

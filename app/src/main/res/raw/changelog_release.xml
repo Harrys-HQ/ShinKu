@@ -1,5 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <changelog bulletedList="true">
+    <changelogversion versionName="2.8.13-preview.1" changeDate="December 23, 2026">
+        <changelogtext>[b]Inline Suggestions on Manga Details (#98)[/b]. Added a horizontal Suggestions carousel and See Recommendations button directly on the Manga Details screen, powered by AniList, MyAnimeList, and source-native recommenders without requiring AI configuration.</changelogtext>
+        <changelogtext>[b]Split Panels reader mode &amp; Zoom Start Off (#87)[/b]. Added an Off option to Zoom start position and a Split panels into pages toggle in Pager reader settings that crops bordered panels into scrollable subpages using dense pixel-array detection without unwanted zooming.</changelogtext>
+        <changelogtext>[b]Reader page transform optimizations (#75)[/b]. Added bounded inSampleSize decoding, standardized JPEG q90 re-encoding, ensured merged/split bitmaps are recycled, and added a memory-bounded ReaderTransformCache across Pager and Webtoon viewers.</changelogtext>
+        <changelogtext>[b]Export chapter to PDF (#95)[/b]. Added Export PDF for downloaded chapters using Android PdfDocument and Storage Access Framework (SAF), featuring a title page, single-bitmap memory bounds, progress/cancel with partial-file cleanup, and a clear non-backup notice.</changelogtext>
+        <changelogtext>[b]Honest Discover content filters &amp; explainable local recommendations (#89, #90)[/b]. Added Safe-Mode presets, declared Media Type filters, explicit No Data handling, AI-declared tag filtering with live coverage previews, recency-weighted local recommendation scoring with "Why" section subtitles, and computable local sort orders.</changelogtext>
+    </changelogversion>
     <changelogversion versionName="2.8.12" changeDate="December 22, 2026">
         <changelogtext>[b]Guided View and reader stability[/b]. Fixed Right-to-Left and Left-to-Right panel stepping and reading-order sorting, first/last-page panel navigation, navigateToPan conflicts, cached-page panel resets, TimSort panel-comparator crashes, onImageLoadError recursion crashes, HttpPageLoader duplicate page downloads, and ArchivePageLoader close races and subfolder collisions.</changelogtext>
         <changelogtext>[b]Translation and OCR reliability[/b]. Fixed permanent hangs on uncached online pages in getPageStream, recycled ImageDecoder and full-resolution bitmaps across all OCR and translation flows, and aligned Webtoon translation overlays on downsampled strips.</changelogtext>

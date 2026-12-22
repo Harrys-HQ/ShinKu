@@ -57,4 +57,113 @@ class PanelDetectorTest {
         assertEquals(20, rtl.size)
         assertEquals(20, ltr.size)
     }
+
+    @Test
+    fun `detectFromPixels detects 2x2 bordered manga panels without slicing through white interiors`() {
+        val width = 400
+        val height = 600
+        val white = 0xFFFFFFFF.toInt()
+        val black = 0xFF000000.toInt()
+        val pixels = IntArray(width * height) { white }
+
+        fun drawBorderedPanel(left: Int, top: Int, right: Int, bottom: Int) {
+            for (y in top until bottom) {
+                for (x in left until right) {
+                    val isBorder = x < left + 3 || x >= right - 3 || y < top + 3 || y >= bottom - 3
+                    if (isBorder) {
+                        pixels[y * width + x] = black
+                    }
+                }
+            }
+        }
+
+        // 2x2 panels with 20px gutters and large empty white interiors
+        drawBorderedPanel(20, 20, 190, 290)
+        drawBorderedPanel(210, 20, 380, 290)
+        drawBorderedPanel(20, 310, 190, 580)
+        drawBorderedPanel(210, 310, 380, 580)
+
+        val rtl = PanelDetector.detectFromPixels(pixels, width, height, isRtl = true)
+        assertEquals(4, rtl.size)
+        assertEquals(
+            listOf(
+                PanelDetector.PanelBounds(210f, 20f, 380f, 290f),
+                PanelDetector.PanelBounds(20f, 20f, 190f, 290f),
+                PanelDetector.PanelBounds(210f, 310f, 380f, 580f),
+                PanelDetector.PanelBounds(20f, 310f, 190f, 580f),
+            ),
+            rtl,
+        )
+
+        val ltr = PanelDetector.detectFromPixels(pixels, width, height, isRtl = false)
+        assertEquals(
+            listOf(
+                PanelDetector.PanelBounds(20f, 20f, 190f, 290f),
+                PanelDetector.PanelBounds(210f, 20f, 380f, 290f),
+                PanelDetector.PanelBounds(20f, 310f, 190f, 580f),
+                PanelDetector.PanelBounds(210f, 310f, 380f, 580f),
+            ),
+            ltr,
+        )
+    }
+
+    @Test
+    fun `detectFromPixels rejects splits that would create thin horizontal strips`() {
+        val width = 400
+        val height = 600
+        val white = 0xFFFFFFFF.toInt()
+        val black = 0xFF000000.toInt()
+        val pixels = IntArray(width * height) { white }
+
+        fun drawBorderedPanel(left: Int, top: Int, right: Int, bottom: Int) {
+            for (y in top until bottom) {
+                for (x in left until right) {
+                    if (x < left + 3 || x >= right - 3 || y < top + 3 || y >= bottom - 3) {
+                        pixels[y * width + x] = black
+                    }
+                }
+            }
+        }
+
+        // Tiny 25px-tall strip (< 12% of 600 = 72px) above a full panel
+        drawBorderedPanel(20, 20, 380, 45)
+        drawBorderedPanel(20, 60, 380, 580)
+
+        val panels = PanelDetector.detectFromPixels(pixels, width, height, isRtl = true)
+        assertEquals(1, panels.size)
+    }
+
+    @Test
+    fun `detectFromPixels never skips 2px vertical panel borders on 1080px wide manga page`() {
+        val width = 1080
+        val height = 1500
+        val white = 0xFFFFFFFF.toInt()
+        val black = 0xFF000000.toInt()
+        val pixels = IntArray(width * height) { white }
+
+        fun draw2PxBorderedPanel(left: Int, top: Int, right: Int, bottom: Int) {
+            for (y in top until bottom) {
+                for (x in left until right) {
+                    if (x < left + 2 || x >= right - 2 || y < top + 2 || y >= bottom - 2) {
+                        pixels[y * width + x] = black
+                    }
+                }
+            }
+        }
+
+        // 3 stacked panels separated by 24px gutters with 2px borders and white interiors
+        draw2PxBorderedPanel(40, 40, 1040, 480)
+        draw2PxBorderedPanel(40, 504, 1040, 960)
+        draw2PxBorderedPanel(40, 984, 1040, 1460)
+
+        val panels = PanelDetector.detectFromPixels(pixels, width, height, isRtl = true)
+        assertEquals(
+            listOf(
+                PanelDetector.PanelBounds(40f, 40f, 1040f, 480f),
+                PanelDetector.PanelBounds(40f, 504f, 1040f, 960f),
+                PanelDetector.PanelBounds(40f, 984f, 1040f, 1460f),
+            ),
+            panels,
+        )
+    }
 }

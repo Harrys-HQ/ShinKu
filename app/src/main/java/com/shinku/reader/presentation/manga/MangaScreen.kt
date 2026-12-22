@@ -105,6 +105,7 @@ import com.shinku.reader.presentation.manga.components.MangaCover
 import com.shinku.reader.presentation.manga.components.MangaInfoBox
 import com.shinku.reader.presentation.manga.components.MangaInfoButtons
 import com.shinku.reader.presentation.manga.components.MangaRecapCard
+import com.shinku.reader.presentation.manga.components.MangaSuggestionsSection
 import com.shinku.reader.presentation.manga.components.MangaToolbar
 import com.shinku.reader.presentation.manga.components.MissingChapterCountListItem
 import com.shinku.reader.presentation.manga.components.PagePreviewItems
@@ -118,6 +119,7 @@ import com.shinku.reader.ui.manga.ChapterList
 import com.shinku.reader.ui.manga.MangaScreenModel
 import com.shinku.reader.ui.manga.MergedMangaData
 import com.shinku.reader.ui.manga.PagePreviewState
+import eu.kanade.tachiyomi.source.isLocalOrStub
 import com.shinku.reader.util.system.copyToClipboard
 import eu.kanade.tachiyomi.source.getNameForMangaInfo
 import eu.kanade.tachiyomi.source.local.isLocal
@@ -164,6 +166,7 @@ fun MangaScreen(
     onMetadataViewerClicked: () -> Unit,
     onEditInfoClicked: () -> Unit,
     onRecommendClicked: () -> Unit,
+    onSuggestionClicked: (Manga) -> Unit,
     onVibeClicked: () -> Unit,
     onMergedSettingsClicked: () -> Unit,
     onMergeClicked: () -> Unit,
@@ -175,6 +178,7 @@ fun MangaScreen(
     onMultiMarkAsReadClicked: (List<com.shinku.reader.domain.chapter.model.Chapter>, markAsRead: Boolean) -> Unit,
     onMarkPreviousAsReadClicked: (com.shinku.reader.domain.chapter.model.Chapter) -> Unit,
     onMultiDeleteClicked: (List<com.shinku.reader.domain.chapter.model.Chapter>) -> Unit,
+    onExportPdfClicked: ((com.shinku.reader.domain.chapter.model.Chapter) -> Unit)? = null,
     onChapterSwipe: (ChapterList.Item, LibraryPreferences.ChapterSwipeAction) -> Unit,
     onChapterSelected: (ChapterList.Item, Boolean, Boolean, Boolean) -> Unit,
     onAllChapterSelected: (Boolean) -> Unit,
@@ -212,6 +216,7 @@ fun MangaScreen(
             onMetadataViewerClicked = onMetadataViewerClicked,
             onEditInfoClicked = onEditInfoClicked,
             onRecommendClicked = onRecommendClicked,
+            onSuggestionClicked = onSuggestionClicked,
             onVibeClicked = onVibeClicked,
             onMergedSettingsClicked = onMergedSettingsClicked,
             onMergeClicked = onMergeClicked,
@@ -223,6 +228,7 @@ fun MangaScreen(
             onMultiMarkAsReadClicked = onMultiMarkAsReadClicked,
             onMarkPreviousAsReadClicked = onMarkPreviousAsReadClicked,
             onMultiDeleteClicked = onMultiDeleteClicked,
+            onExportPdfClicked = onExportPdfClicked,
             onChapterSwipe = onChapterSwipe,
             onChapterSelected = onChapterSelected,
             onAllChapterSelected = onAllChapterSelected,
@@ -261,6 +267,7 @@ fun MangaScreen(
             onMetadataViewerClicked = onMetadataViewerClicked,
             onEditInfoClicked = onEditInfoClicked,
             onRecommendClicked = onRecommendClicked,
+            onSuggestionClicked = onSuggestionClicked,
             onVibeClicked = onVibeClicked,
             onMergedSettingsClicked = onMergedSettingsClicked,
             onMergeClicked = onMergeClicked,
@@ -272,6 +279,7 @@ fun MangaScreen(
             onMultiMarkAsReadClicked = onMultiMarkAsReadClicked,
             onMarkPreviousAsReadClicked = onMarkPreviousAsReadClicked,
             onMultiDeleteClicked = onMultiDeleteClicked,
+            onExportPdfClicked = onExportPdfClicked,
             onChapterSwipe = onChapterSwipe,
             onChapterSelected = onChapterSelected,
             onAllChapterSelected = onAllChapterSelected,
@@ -312,6 +320,7 @@ private fun MangaScreenSmallImpl(
     onMetadataViewerClicked: () -> Unit,
     onEditInfoClicked: () -> Unit,
     onRecommendClicked: () -> Unit,
+    onSuggestionClicked: (Manga) -> Unit,
     onVibeClicked: () -> Unit,
     onMergedSettingsClicked: () -> Unit,
     onMergeClicked: () -> Unit,
@@ -323,6 +332,7 @@ private fun MangaScreenSmallImpl(
     onMultiMarkAsReadClicked: (List<com.shinku.reader.domain.chapter.model.Chapter>, markAsRead: Boolean) -> Unit,
     onMarkPreviousAsReadClicked: (com.shinku.reader.domain.chapter.model.Chapter) -> Unit,
     onMultiDeleteClicked: (List<com.shinku.reader.domain.chapter.model.Chapter>) -> Unit,
+    onExportPdfClicked: ((com.shinku.reader.domain.chapter.model.Chapter) -> Unit)? = null,
     onChapterSwipe: (ChapterList.Item, LibraryPreferences.ChapterSwipeAction) -> Unit,
     onChapterSelected: (ChapterList.Item, Boolean, Boolean, Boolean) -> Unit,
     onAllChapterSelected: (Boolean) -> Unit,
@@ -401,6 +411,11 @@ private fun MangaScreenSmallImpl(
                 },
                 onDeleteClicked = {
                     onMultiDeleteClicked(selectedChapters.map { it.chapter })
+                },
+                onExportPdfClicked = if (selectedChapters.size == 1 && selectedChapters.first().isDownloaded && onExportPdfClicked != null) {
+                    { onExportPdfClicked(selectedChapters.first().chapter) }
+                } else {
+                    null
                 },
             )
         },
@@ -483,14 +498,27 @@ private fun MangaScreenSmallImpl(
                 }
 
                 item(key = MangaScreenItem.INFO_BUTTONS) {
+                    val showInlineSuggestions = !state.showRecommendationsInOverflow && !state.source.isLocalOrStub()
                     MangaInfoButtons(
-                        showRecommendsButton = !state.showRecommendationsInOverflow,
+                        showRecommendsButton = !state.showRecommendationsInOverflow && !showInlineSuggestions,
                         showMergeWithAnotherButton = state.showMergeWithAnother,
                         showVibeButton = state.showVibeButton,
                         onRecommendClicked = onRecommendClicked,
                         onMergeWithAnotherClicked = onMergeWithAnotherClicked,
                         onVibeClicked = onVibeClicked,
                     )
+                }
+
+                if (!state.showRecommendationsInOverflow && !state.source.isLocalOrStub()) {
+                    item(key = MangaScreenItem.SUGGESTIONS) {
+                        MangaSuggestionsSection(
+                            suggestions = state.suggestions,
+                            isLoading = state.isLoadingSuggestions,
+                            showSeeAllButton = true,
+                            onSuggestionClick = onSuggestionClicked,
+                            onSeeAllClick = onRecommendClicked,
+                        )
+                    }
                 }
 
                 if (state.showRecapPrompt) {
