@@ -1,10 +1,36 @@
 # ShinKu project memory
 
-Last updated: 2026-12-28. Latest stable release: `2.8.13` (`165`). Latest preview release: `2.8.13-preview.1` (`164`). Baseline review commit: `19121ebce1`.
+Last updated: 2026-12-29. Latest stable release: `2.8.14` (`166`). Latest preview release: `2.8.13-preview.1` (`164`). Baseline review commit: `19121ebce1`.
 
 ## Owner standing preference — Detailed memory & review summaries
 
 - Always record detailed output of **changes made, approach/rationale, verification results, and overall outcome** in `PROJECT_MEMORY.md` (and in session summaries) so the owner can review alignment and confirm everything is on the right track before release.
+
+## Stable 2.8.14 published — December 29
+
+- Published [ShinKu 2.8.14](https://github.com/Harrys-HQ/ShinKu/releases/tag/v2.8.14) (`versionCode = 166`) from `2ca82a9071` on `origin/main` with all five `devRelease` APKs uploaded and verified (`arm64-v8a`, `armeabi-v7a`, `universal`, `x86`, `x86_64`), and updated `docs/version.json`, `docs/CHANGELOG.md`, and `changelog_release.xml`.
+
+### Changes & Approach
+- **`#104` — Split Panels cropping fix (`PanelDetector.kt`)**:
+  - **Root cause**: On full-bleed screentone pages (confirmed on the `1080×975` `#104` screenshot), `findBackgroundColor` sampled only 8 perimeter pixels with exact equality and fell back to mid-gray, hiding the 22px white horizontal gutter; `ScanContext` also enforced `minPanelHeight = 0.18f` / `minPanelWidth = 0.22f`, rejecting the 13.5% bottom 3-panel strip.
+  - **Fix**: Replaced `findBackgroundColor` with 4-edge sampling + `isPaperOrDarkBackground` filtering + interior row probing for white/black gutters, and aligned `minPanelHeight = 0.12f` / `minPanelWidth = 0.16f` and `minHorizontalGutter`/`minVerticalGutter = maxOf(6, ...)` (max panels `12`).
+- **`#103` — `StubSource` `ClassCastException` & Inline Suggestions**:
+  - **Fix**: Changed `RecommendationPagingSource.createSources` to accept `CatalogueSource?` and replaced unsafe `as CatalogueSource` casts in `RecommendsScreenModel`, `BrowseRecommendsScreenModel`, and `RecommendationSearchHelper` with `as? CatalogueSource`. Hardened `AniListPagingSource` / `MyAnimeListPagingSource` JSON parsing. Removed `!source.isLocalOrStub()` gating on `MangaScreenModel.loadInlineSuggestions` and `MangaScreen.kt`, added `buildSameSourceFallbackQuery` (author → non-generic genre → generic genre), and added an empty-state hint in `MangaSuggestionsSection.kt`.
+- **More Menu vs. Statistics Sync, Streak Awareness, `+1 Shield` Quests & Evening Reminder**:
+  - **Sync & Continuity**: Updated `MoreTab.kt` (`MoreScreenModel.refreshStats()`) to pass `trackedTitleCount`, `trackerCount`, `dailyCheckInDate`, and `dailyCheckInDates` to `GetReadingStats.await(...)`, refreshing on `LaunchedEffect(Unit)` and `ON_RESUME`. Persisted `dailyCheckInDates` (`ShinKuPreferences.kt`, bounded 365 days via `GetReadingStats.recordCheckIn`) for multi-day streak continuity and heatmap visibility.
+  - **Streak Awareness & `+1 Shield` Quests**: Added `StreakStatus` (`INACTIVE`, `SAFE_TODAY`, `AT_RISK`, `SHIELD_ACTIVE`) and `StreakStatusBanner` with 1-tap **Check In** on `CommandProfileHeader`, `SanctuaryStatsHeroCard`, and `DailySanctuaryQuestsCard`. Updated `SanctuaryXpEngine` so **Deep Sanctuary Focus** (15m reading) and **Sanctuary Check-In** each grant `+1 Shield`.
+  - **Longest Streak, Shield Breakdown, Next Milestones & Evening Reminder**: Computed `longestStreak` in `GetReadingStats.kt` and displayed `Best Nd` on `StatsHeroCard.kt`; added `ShieldBreakdownDialog.kt` wired to all 3 shield pills; added `NextMilestonesCard.kt` on the Statistics Overview tab; and added opt-in `StreakReminderJob.kt` (8:00 PM local time, `CHANNEL_STREAK_REMINDER`, scheduled in `App.kt`, toggled in `SettingsShinKuSettingsScreen.kt`).
+
+### Verification Results
+- `.\gradlew.bat compileDevReleaseKotlin --console=plain`: **PASSED**.
+- Targeted JVM unit tests (`--no-daemon`):
+  - `:domain:testDebugUnitTest`: `GetReadingStatsStreakTest` (3/3), `SanctuaryGamificationTest` (3/3) — **6/6 PASSED**.
+  - `:app:testDevDebugUnitTest`: `StreakReminderJobTest` (2/2), `RecommendsStubSourceTest` (3/3), `SplitPanelsLogicTest` (4/4), `PanelDetectorTest` (10/10) — **19/19 PASSED**.
+- `.\gradlew.bat assembleDevRelease --build-cache --parallel --quiet --console=plain`: **PASSED** on `2.8.14` (`versionCode = 166`), producing all 5 APKs uploaded and verified on `v2.8.14`.
+
+### Overall Outcome
+- **Closed with `v2.8.14` release links**: `#104` and `#103`.
+- **Remaining open**: `#88` (User content profile), `#72` (English Community connector + UI), `#61` (Kototoro/Usagi export).
 
 ## Stable 2.8.13 published — December 28
 
