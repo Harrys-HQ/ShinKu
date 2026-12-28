@@ -59,6 +59,7 @@ import com.shinku.reader.data.source.SourceRepositoryImpl
 import com.shinku.reader.data.source.StubSourceRepositoryImpl
 import com.shinku.reader.data.track.TrackRepositoryImpl
 import com.shinku.reader.data.updates.UpdatesRepositoryImpl
+import com.shinku.reader.domain.category.interactor.AiCustomCategorizer
 import com.shinku.reader.domain.category.interactor.CreateCategoryWithName
 import com.shinku.reader.domain.category.interactor.DeleteCategory
 import com.shinku.reader.domain.category.interactor.GetCategories
@@ -127,6 +128,7 @@ class DomainModule : InjektModule {
         addFactory { RenameCategory(get()) }
         addFactory { ReorderCategory(get()) }
         addFactory { SmartCategorizer(get(), get(), get(), get(), get(), get()) }
+        addFactory { AiCustomCategorizer(get(), get(), get(), get(), get(), get()) }
         addFactory { UpdateCategory(get()) }
         addFactory { DeleteCategory(get(), get(), get()) }
 

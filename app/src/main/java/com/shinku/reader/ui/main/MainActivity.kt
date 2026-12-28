@@ -433,6 +433,14 @@ class MainActivity : BaseActivity() {
         }
     }
 
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        // Setting the attributes again after the window is added clears
+        // PRIVATE_FLAG_APP_PROGRESS_GENERATION_ALLOWED so SystemUI tracks predictive back gestures
+        // on ColorOS 17 / Android 17 devices instead of expecting app-side edge progress.
+        window.attributes = window.attributes
+    }
+
     private fun handleIntentAction(intent: Intent, navigator: Navigator): Boolean {
         val notificationId = intent.getIntExtra("notificationId", -1)
         if (notificationId > -1) {

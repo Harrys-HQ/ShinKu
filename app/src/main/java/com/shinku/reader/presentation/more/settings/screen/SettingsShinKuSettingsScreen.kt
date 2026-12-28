@@ -25,7 +25,7 @@ import com.shinku.reader.core.common.i18n.stringResource
 import com.shinku.reader.core.common.util.lang.withIOContext
 import com.shinku.reader.core.common.util.lang.withUIContext
 import com.shinku.reader.core.security.SecurityPreferences
-import com.shinku.reader.data.category.SmartCategorizerJob
+import com.shinku.reader.ui.category.SmartCategorizerScreen
 import com.shinku.reader.domain.base.BasePreferences
 import com.shinku.reader.domain.library.service.LibraryPreferences
 import com.shinku.reader.domain.source.service.SourcePreferences
@@ -156,7 +156,7 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
                 Preference.PreferenceItem.TextPreference(
                     title = stringResource(MR.strings.pref_smart_categorizer),
                     subtitle = stringResource(MR.strings.pref_smart_categorizer_summary),
-                    onClick = { SmartCategorizerJob.startNow(context) },
+                    onClick = { navigator.push(SmartCategorizerScreen()) },
                 ),
                 Preference.PreferenceItem.TextPreference(
                     title = stringResource(MR.strings.dead_source_scanner_title),

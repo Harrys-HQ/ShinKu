@@ -71,6 +71,7 @@ class ExtensionReposScreenModel(
             when (val result = createExtensionRepo.await(baseUrl)) {
                 CreateExtensionRepo.Result.Success -> extensionManager.findAvailableExtensions()
                 CreateExtensionRepo.Result.InvalidUrl -> _events.send(RepoEvent.InvalidUrl)
+                CreateExtensionRepo.Result.RepoFetchFailed -> _events.send(RepoEvent.RepoFetchFailed)
                 CreateExtensionRepo.Result.RepoAlreadyExists -> _events.send(RepoEvent.RepoAlreadyExists)
                 is CreateExtensionRepo.Result.DuplicateFingerprint -> {
                     showDialog(RepoDialog.Conflict(result.oldRepo, result.newRepo))
@@ -138,6 +139,7 @@ class ExtensionReposScreenModel(
 sealed class RepoEvent {
     sealed class LocalizedMessage(val stringRes: StringResource) : RepoEvent()
     data object InvalidUrl : LocalizedMessage(MR.strings.invalid_repo_name)
+    data object RepoFetchFailed : LocalizedMessage(MR.strings.error_repo_fetch_failed)
     data object RepoAlreadyExists : LocalizedMessage(MR.strings.error_repo_exists)
 }
 

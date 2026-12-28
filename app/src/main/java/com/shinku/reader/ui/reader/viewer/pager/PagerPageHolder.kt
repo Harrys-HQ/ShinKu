@@ -265,6 +265,7 @@ class PagerPageHolder(
                         parent = page,
                         panelIndex = index + 1,
                         panelRect = rect,
+                        panelCount = panels.size,
                     )
                 }
                 viewer.onPageSplitPanels(page, newPages)

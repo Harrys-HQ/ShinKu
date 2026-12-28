@@ -207,7 +207,7 @@ class ReaderViewModel(
     /**
      * The time the chapter was started reading
      */
-    private var chapterReadStartTime: Long? = null
+    private var chapterReadStartTime: kotlin.time.TimeMark? = null
 
     private var lastPageChangeTime: Long = System.currentTimeMillis()
     private val pageTurnTimes = mutableListOf<Long>()
@@ -740,10 +740,24 @@ class ReaderViewModel(
      * read, update tracking services, enqueue downloaded chapter deletion, and updating the active chapter if this
      * [page]'s chapter is different from the currently active.
      */
-    fun onPageSelected(page: ReaderPage, currentPageText: String /* SY --> */, hasExtraPage: Boolean /* SY <-- */) {
-        mutableState.update { it.copy(activePage = page) }
+    fun onPageSelected(
+        page: ReaderPage,
+        currentPageText: String,
+        /* SY --> */
+        hasExtraPage: Boolean,
+        /* SY <-- */
+        panelProgress: Pair<Int, Int>? = null,
+    ) {
+        mutableState.update {
+            it.copy(
+                activePage = page,
+                currentPanelIndex = panelProgress?.first ?: 0,
+                currentPanelCount = panelProgress?.second ?: 0,
+            )
+        }
         // InsertPage doesn't change page progress
         if (page is InsertPage) {
+            mutableState.update { it.copy(currentPageText = currentPageText) }
             return
         }
 
@@ -1001,7 +1015,7 @@ class ReaderViewModel(
     }
 
     fun restartReadTimer() {
-        chapterReadStartTime = Instant.now().toEpochMilli()
+        chapterReadStartTime = kotlin.time.TimeSource.Monotonic.markNow()
     }
 
     /**
@@ -1013,7 +1027,7 @@ class ReaderViewModel(
 
             val chapterId = readerChapter.chapter.id!!
             val endTime = Date()
-            val sessionReadDuration = chapterReadStartTime?.let { endTime.time - it } ?: 0
+            val sessionReadDuration = chapterReadStartTime?.elapsedNow()?.inWholeMilliseconds ?: 0L
 
             upsertHistory.await(HistoryUpdate(chapterId, endTime, sessionReadDuration))
             chapterReadStartTime = null
@@ -2979,6 +2993,8 @@ class ReaderViewModel(
 
         // SY -->
         val currentPageText: String = "",
+        val currentPanelIndex: Int = 0,
+        val currentPanelCount: Int = 0,
         val meta: RaisedSearchMetadata? = null,
         val mergedManga: Map<Long, Manga>? = null,
         val ehUtilsVisible: Boolean = false,

@@ -142,6 +142,8 @@ fun WebView.setUserAgent(userAgent: String) {
         WebSettingsCompat.setUserAgentMetadata(
             settings,
             UserAgentMetadata.Builder(metadata)
+                .setDevice(userAgent)
+                .setFormFactor(userAgent)
                 .setBrandVersionList(brandVersionList)
                 .setFullVersion(fullVersion)
                 .build(),
@@ -154,7 +156,40 @@ fun WebView.setUserAgent(userAgent: String) {
 private const val WEBVIEW_BRAND = "Android WebView"
 private const val CHROMIUM_BRAND = "Chromium"
 private const val CHROME_BRAND = "Google Chrome"
+private const val WINDOWS_PLATFORM_VERSION = "19.0.0"
+private const val MACOS_PLATFORM_VERSION = "15.5.0"
 private val CHROME_VERSION_REGEX = """Chrome/(\d+)(\.[\d.]+)?""".toRegex()
+
+internal fun UserAgentMetadata.Builder.setDevice(userAgent: String): UserAgentMetadata.Builder {
+    setMobile("Mobile" in userAgent)
+
+    when {
+        "Windows" in userAgent -> {
+            setPlatform("Windows")
+            setPlatformVersion(WINDOWS_PLATFORM_VERSION)
+            setArchitecture("x86")
+        }
+        "Macintosh" in userAgent -> {
+            setPlatform("macOS")
+            setPlatformVersion(MACOS_PLATFORM_VERSION)
+            setArchitecture("arm")
+        }
+        "X11; Linux" in userAgent -> {
+            setPlatform("Linux")
+            setPlatformVersion("")
+            setArchitecture(if ("aarch64" in userAgent) "arm" else "x86")
+        }
+        else -> return this
+    }
+    return setModel("").setBitness(64)
+}
+
+private fun UserAgentMetadata.Builder.setFormFactor(userAgent: String): UserAgentMetadata.Builder {
+    if (!WebViewFeature.isFeatureSupported(WebViewFeature.USER_AGENT_METADATA_FORM_FACTORS)) return this
+    val isMobile = "Mobile" in userAgent
+    val formFactor = if (isMobile) UserAgentMetadata.FORM_FACTOR_MOBILE else UserAgentMetadata.FORM_FACTOR_DESKTOP
+    return setFormFactors(listOf(formFactor))
+}
 
 private fun WebView.getWebViewMajorVersion(): Int {
     val uaRegexMatch = """.*Chrome/(\d+)\..*""".toRegex().matchEntire(getDefaultUserAgentString())

@@ -1,5 +1,16 @@
 # ShinKu Changelog
 
+## 2.8.13 (2026-12-28)
+
+> **Merry Christmas & Happy Holidays!** Sorry for the delay past the expected weekend release — I was away for the holiday season. Thank you for your patience, feedback, and continued support!
+
+- **AI-Assisted Custom Categories (#100).** Upgraded **Smart Categorizer** (available under **Settings → ShinKu** and in the **Categories** toolbar) with a new **AI Custom** mode that sorts library titles into your own custom categories. Includes a consent preview before sending data, per-title approval checkboxes, Add/Replace apply modes, and one-tap Undo — alongside the existing local **Status** organizer.
+- **Blue Light Filter (#99).** Added a dedicated **Blue light filter** toggle with an adjustable intensity slider under **Reader Settings → Color Filter** for more comfortable night reading.
+- **Split Panels Reader Mode & Zoom Start "Off" (#87).** Added **Zoom start position → Off** and **Split panels into pages** in Pager reader settings, along with a `page / total · panel/N` subpage indicator, tighter crop margins to prevent neighboring panels from bleeding in, and improved detection for side-by-side panels bridged by speech bubbles.
+- **Inline Suggestions, PDF Export & Discover Filters (#98, #95, #89, #90).** Promotes everything from `2.8.13-preview.1` to stable: an inline **Suggestions** carousel on Manga Details, **Export PDF** for downloaded chapters via Android's file picker (SAF), and clearer Discover content filters with explainable local recommendations.
+- **Komga Tracker, Repository Errors & Reader Performance (#102, #101, #75).** Fixed Komga tracker series matching and read-progress sync, replaced misleading "Invalid extension store URL" errors with a clear message when a repository's `repo.json` is unreachable or missing, and lowered reader memory usage for split/merged pages.
+- **General Reliability & Upstream Fixes.** Fixed predictive back animations on ColorOS 17 / Android 17 devices, matched WebView device hints to custom desktop/tablet user agents, reduced unnecessary spinner redraws, switched reading-time and app-lock timers to monotonic clocks so device clock changes cannot skew them, cleared removed reading dates on MyAnimeList refreshes, and improved local EPUB date parsing.
+
 ## 2.8.13-preview.1 (2026-12-23)
 
 - **Inline Suggestions on Manga Details (#98).** Added a horizontal **Suggestions** carousel and **See Recommendations** button directly on the Manga Details screen, powered by source-native, AniList, and MyAnimeList recommenders without requiring AI configuration.

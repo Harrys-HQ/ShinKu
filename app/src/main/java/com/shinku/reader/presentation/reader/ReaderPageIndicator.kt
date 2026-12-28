@@ -18,15 +18,35 @@ import com.shinku.reader.presentation.core.theme.SanctuaryElevation
 import com.shinku.reader.presentation.core.theme.SanctuaryShapes
 import com.shinku.reader.presentation.theme.TachiyomiPreviewTheme
 
+internal fun formatPageIndicatorText(
+    currentPage: Int,
+    totalPages: Int,
+    panelIndex: Int = 0,
+    panelCount: Int = 0,
+): String {
+    return if (panelCount > 1 && panelIndex in 1..panelCount) {
+        "$currentPage / $totalPages · $panelIndex/$panelCount"
+    } else {
+        "$currentPage / $totalPages"
+    }
+}
+
 @Composable
 fun ReaderPageIndicator(
     currentPage: Int,
     totalPages: Int,
+    panelIndex: Int = 0,
+    panelCount: Int = 0,
     modifier: Modifier = Modifier,
 ) {
     if (currentPage <= 0 || totalPages <= 0) return
 
-    val text = "$currentPage / $totalPages"
+    val text = formatPageIndicatorText(
+        currentPage = currentPage,
+        totalPages = totalPages,
+        panelIndex = panelIndex,
+        panelCount = panelCount,
+    )
 
     Surface(
         shape = SanctuaryShapes.pill,
@@ -58,7 +78,7 @@ fun ReaderPageIndicator(
 private fun ReaderPageIndicatorPreview() {
     TachiyomiPreviewTheme {
         Surface {
-            ReaderPageIndicator(currentPage = 10, totalPages = 69)
+            ReaderPageIndicator(currentPage = 10, totalPages = 69, panelIndex = 1, panelCount = 4)
         }
     }
 }

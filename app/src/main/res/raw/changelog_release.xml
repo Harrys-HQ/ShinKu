@@ -1,5 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <changelog bulletedList="true">
+    <changelogversion versionName="2.8.13" changeDate="December 28, 2026">
+        <changelogtext>[b]Merry Christmas &amp; Happy Holidays![/b] Sorry for the delay past the expected weekend release — I was away for the holiday season. Thank you for your patience and support!</changelogtext>
+        <changelogtext>[b]AI-Assisted Custom Categories (#100)[/b]. Smart Categorizer (in Settings → ShinKu and Categories) now includes an AI Custom mode to sort titles into your own custom categories with consent preview, per-title approval checkboxes, Add/Replace modes, and one-tap Undo, alongside the local Status organizer.</changelogtext>
+        <changelogtext>[b]Blue Light Filter (#99)[/b]. Added a dedicated Blue light filter toggle and intensity slider under Reader Settings → Color Filter for more comfortable night reading.</changelogtext>
+        <changelogtext>[b]Split Panels Reader Mode &amp; Zoom Start Off (#87)[/b]. Added Zoom start position Off and Split panels into pages with a 1/N subpage indicator, tighter crop margins to prevent adjacent-panel bleed, and improved detection for panels bridged by speech bubbles.</changelogtext>
+        <changelogtext>[b]Inline Suggestions, PDF Export &amp; Discover Filters (#98, #95, #89, #90)[/b]. Added an inline Suggestions carousel on Manga Details, downloaded chapter PDF export, and clearer Discover content filters with explainable local recommendations.</changelogtext>
+        <changelogtext>[b]Komga Tracker, Repository Errors &amp; Reader Memory (#102, #101, #75)[/b]. Fixed Komga tracker matching and progress sync, added clearer error messages when an extension repository's metadata cannot be reached, and reduced reader memory usage for transformed pages.</changelogtext>
+        <changelogtext>[b]Reliability &amp; Upstream Fixes[/b]. Fixed predictive back on ColorOS 17 / Android 17, matched WebView device hints to custom user agents, reduced spinner redraws, made reading-time and app-lock timers immune to device clock changes, cleared removed MyAnimeList dates, and improved local EPUB date parsing.</changelogtext>
+    </changelogversion>
     <changelogversion versionName="2.8.13-preview.1" changeDate="December 23, 2026">
         <changelogtext>[b]Inline Suggestions on Manga Details (#98)[/b]. Added a horizontal Suggestions carousel and See Recommendations button directly on the Manga Details screen, powered by AniList, MyAnimeList, and source-native recommenders without requiring AI configuration.</changelogtext>
         <changelogtext>[b]Split Panels reader mode &amp; Zoom Start Off (#87)[/b]. Added an Off option to Zoom start position and a Split panels into pages toggle in Pager reader settings that crops bordered panels into scrollable subpages using dense pixel-array detection without unwanted zooming.</changelogtext>

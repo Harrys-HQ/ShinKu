@@ -14,7 +14,7 @@ class CreateExtensionRepo(
 ) {
     suspend fun await(indexUrl: String): Result {
         val baseUrl = normalizeUrl(indexUrl) ?: return Result.InvalidUrl
-        return service.fetchRepoDetails(baseUrl)?.let { insert(it) } ?: Result.InvalidUrl
+        return service.fetchRepoDetails(baseUrl)?.let { insert(it) } ?: Result.RepoFetchFailed
     }
 
     private fun normalizeUrl(url: String): String? {
@@ -73,6 +73,7 @@ class CreateExtensionRepo(
     sealed interface Result {
         data class DuplicateFingerprint(val oldRepo: ExtensionRepo, val newRepo: ExtensionRepo) : Result
         data object InvalidUrl : Result
+        data object RepoFetchFailed : Result
         data object RepoAlreadyExists : Result
         data object Success : Result
         data object Error : Result

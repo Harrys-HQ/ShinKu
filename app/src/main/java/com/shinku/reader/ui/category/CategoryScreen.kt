@@ -52,6 +52,7 @@ class CategoryScreen : Screen() {
             onChangeOrder = screenModel::changeOrder,
             navigateUp = navigator::pop,
             onClickSetParent = { screenModel.showDialog(CategoryDialog.SetParent(it)) },
+            onClickSmartCategorizer = { navigator.push(SmartCategorizerScreen()) },
         )
 
         when (val dialog = successState.dialog) {

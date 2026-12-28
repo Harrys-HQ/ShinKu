@@ -300,7 +300,146 @@ class PanelDetector {
                 }
             }
 
+            if (bestGutter != null) {
+                return bestGutter.first.toFloat() to bestGutter.second.toFloat()
+            }
+
+            val regionWidth = right - left
+            val regionHeight = bottom - top
+            if (regionWidth >= ctx.minPanelWidth * 2 + ctx.minVerticalGutter &&
+                regionWidth >= regionHeight * 0.85f
+            ) {
+                return findBridgedVerticalGutter(ctx, left, top, right, bottom)
+            }
+            return null
+        }
+
+        private fun findBridgedVerticalGutter(
+            ctx: ScanContext,
+            left: Float,
+            top: Float,
+            right: Float,
+            bottom: Float,
+        ): Pair<Float, Float>? {
+            val start = (left + ctx.minPanelWidth).toInt()
+            val end = (right - ctx.minPanelWidth).toInt()
+            if (start >= end) return null
+
+            val topInt = top.toInt().coerceIn(0, ctx.height)
+            val bottomInt = bottom.toInt().coerceIn(0, ctx.height)
+            val span = bottomInt - topInt
+            if (span <= 0) return null
+
+            val edgeBand = maxOf(6, (span * 0.06f).toInt()).coerceAtMost(span)
+            val minRunFromEdge = maxOf(edgeBand, (span * 0.40f).toInt())
+            val minTotalBg = (span * 0.55f).toInt()
+
+            var bestGutter: Pair<Int, Int>? = null
+            var maxGutterWidth = 0
+            var currentGutterStart = -1
+
+            for (x in start..end) {
+                if (isBridgedGutterColumn(ctx, topInt, bottomInt, x, edgeBand, minRunFromEdge, minTotalBg)) {
+                    if (currentGutterStart == -1) currentGutterStart = x
+                } else if (currentGutterStart != -1) {
+                    val gutterWidth = x - currentGutterStart
+                    if (gutterWidth >= ctx.minVerticalGutter &&
+                        gutterWidth > maxGutterWidth &&
+                        currentGutterStart - left >= ctx.minPanelWidth &&
+                        right - x >= ctx.minPanelWidth
+                    ) {
+                        maxGutterWidth = gutterWidth
+                        bestGutter = currentGutterStart to x
+                    }
+                    currentGutterStart = -1
+                }
+            }
+
+            if (currentGutterStart != -1) {
+                val gutterEnd = end + 1
+                val gutterWidth = gutterEnd - currentGutterStart
+                if (gutterWidth >= ctx.minVerticalGutter &&
+                    gutterWidth > maxGutterWidth &&
+                    currentGutterStart - left >= ctx.minPanelWidth &&
+                    right - gutterEnd >= ctx.minPanelWidth
+                ) {
+                    bestGutter = currentGutterStart to gutterEnd
+                }
+            }
+
             return bestGutter?.let { it.first.toFloat() to it.second.toFloat() }
+        }
+
+        private fun isBridgedGutterColumn(
+            ctx: ScanContext,
+            top: Int,
+            bottom: Int,
+            x: Int,
+            edgeBand: Int,
+            minRunFromEdge: Int,
+            minTotalBg: Int,
+        ): Boolean {
+            if (x !in 0 until ctx.width || bottom <= top) return false
+
+            var topEdgeEmpty = true
+            for (y in top until (top + edgeBand)) {
+                if (!isColorMatch(ctx.pixels[y * ctx.width + x], ctx.bgColor)) {
+                    topEdgeEmpty = false
+                    break
+                }
+            }
+
+            var bottomEdgeEmpty = true
+            for (y in (bottom - edgeBand) until bottom) {
+                if (!isColorMatch(ctx.pixels[y * ctx.width + x], ctx.bgColor)) {
+                    bottomEdgeEmpty = false
+                    break
+                }
+            }
+
+            if (!topEdgeEmpty && !bottomEdgeEmpty) return false
+
+            var totalBg = 0
+            for (y in top until bottom) {
+                if (isColorMatch(ctx.pixels[y * ctx.width + x], ctx.bgColor)) {
+                    totalBg++
+                }
+            }
+            if (totalBg < minTotalBg) return false
+
+            if (topEdgeEmpty) {
+                var run = 0
+                var noiseUsed = false
+                for (y in top until bottom) {
+                    if (isColorMatch(ctx.pixels[y * ctx.width + x], ctx.bgColor)) {
+                        run++
+                    } else if (!noiseUsed) {
+                        noiseUsed = true
+                        run++
+                    } else {
+                        break
+                    }
+                }
+                if (run >= minRunFromEdge) return true
+            }
+
+            if (bottomEdgeEmpty) {
+                var run = 0
+                var noiseUsed = false
+                for (y in (bottom - 1) downTo top) {
+                    if (isColorMatch(ctx.pixels[y * ctx.width + x], ctx.bgColor)) {
+                        run++
+                    } else if (!noiseUsed) {
+                        noiseUsed = true
+                        run++
+                    } else {
+                        break
+                    }
+                }
+                if (run >= minRunFromEdge) return true
+            }
+
+            return false
         }
 
         private fun isRowEmpty(ctx: ScanContext, left: Int, right: Int, y: Int): Boolean {

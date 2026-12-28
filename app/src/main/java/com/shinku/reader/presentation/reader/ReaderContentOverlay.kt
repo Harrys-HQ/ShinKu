@@ -12,11 +12,18 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import kotlin.math.abs
 
+internal fun blueLightFilterColor(intensity: Int): Color? {
+    if (intensity <= 0) return null
+    val alpha = (intensity.coerceIn(1, 100) / 100f) * 0.55f
+    return Color(red = 1f, green = 0.62f, blue = 0.18f, alpha = alpha)
+}
+
 @Composable
 fun ReaderContentOverlay(
     @IntRange(from = -100, to = 100) brightness: Int,
     @ColorInt color: Int?,
     colorBlendMode: BlendMode?,
+    @IntRange(from = 0, to = 100) blueLightIntensity: Int = 0,
     modifier: Modifier = Modifier,
 ) {
     if (brightness < 0) {
@@ -32,6 +39,21 @@ fun ReaderContentOverlay(
                 },
         ) {
             drawRect(Color.Black)
+        }
+    }
+
+    val blueLightColor = remember(blueLightIntensity) {
+        blueLightFilterColor(blueLightIntensity)
+    }
+    if (blueLightColor != null) {
+        Canvas(
+            modifier = modifier
+                .fillMaxSize(),
+        ) {
+            drawRect(
+                color = blueLightColor,
+                blendMode = BlendMode.SrcOver,
+            )
         }
     }
 

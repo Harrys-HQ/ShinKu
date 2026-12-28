@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -26,6 +27,7 @@ import com.shinku.reader.domain.category.model.Category
 import com.shinku.reader.i18n.MR
 import com.shinku.reader.presentation.category.components.CategoryListItem
 import com.shinku.reader.presentation.components.AppBar
+import com.shinku.reader.presentation.components.AppBarActions
 import com.shinku.reader.presentation.core.components.material.Scaffold
 import com.shinku.reader.presentation.core.components.material.padding
 import com.shinku.reader.presentation.core.components.material.topSmallPaddingValues
@@ -34,6 +36,7 @@ import com.shinku.reader.presentation.core.util.plus
 import com.shinku.reader.ui.category.CategoryScreenState
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableMap
+import kotlinx.collections.immutable.persistentListOf
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
@@ -46,6 +49,7 @@ fun CategoryScreen(
     onChangeOrder: (Category, Int) -> Unit,
     navigateUp: () -> Unit,
     onClickSetParent: (Category) -> Unit = {},
+    onClickSmartCategorizer: () -> Unit = {},
 ) {
     val lazyListState = rememberLazyListState()
     Scaffold(
@@ -53,6 +57,17 @@ fun CategoryScreen(
             AppBar(
                 title = stringResource(MR.strings.categories),
                 navigateUp = navigateUp,
+                actions = {
+                    AppBarActions(
+                        persistentListOf(
+                            AppBar.Action(
+                                title = stringResource(MR.strings.pref_smart_categorizer),
+                                icon = Icons.Outlined.AutoAwesome,
+                                onClick = onClickSmartCategorizer,
+                            ),
+                        ),
+                    )
+                },
                 scrollBehavior = scrollBehavior,
             )
         },

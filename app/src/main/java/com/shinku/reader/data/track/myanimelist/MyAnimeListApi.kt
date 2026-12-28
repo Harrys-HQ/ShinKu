@@ -172,7 +172,11 @@ class MyAnimeListApi(
                     .parseAs<MALListItem>()
                     .let { item ->
                         track.total_chapters = item.numChapters
-                        item.myListStatus?.let { parseMangaItem(it, track) }
+                        item.myListStatus?.let {
+                            track.started_reading_date = 0L
+                            track.finished_reading_date = 0L
+                            parseMangaItem(it, track)
+                        }
                     }
             }
         }

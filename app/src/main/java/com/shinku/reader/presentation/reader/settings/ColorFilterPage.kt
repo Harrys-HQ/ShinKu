@@ -46,6 +46,23 @@ internal fun ColumnScope.ColorFilterPage(screenModel: ReaderSettingsScreenModel)
         )
     }
 
+    val blueLightFilter by screenModel.preferences.blueLightFilter().collectAsState()
+    CheckboxItem(
+        label = stringResource(MR.strings.pref_blue_light_filter),
+        pref = screenModel.preferences.blueLightFilter(),
+    )
+    if (blueLightFilter) {
+        val blueLightIntensity by screenModel.preferences.blueLightFilterIntensity().collectAsState()
+        SliderItem(
+            value = blueLightIntensity,
+            valueRange = 10..80,
+            steps = 0,
+            label = stringResource(MR.strings.pref_blue_light_filter_intensity),
+            onChange = { screenModel.preferences.blueLightFilterIntensity().set(it) },
+            pillColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+        )
+    }
+
     val colorFilter by screenModel.preferences.colorFilter().collectAsState()
     CheckboxItem(
         label = stringResource(MR.strings.pref_custom_color_filter),

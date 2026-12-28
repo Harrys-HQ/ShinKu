@@ -367,10 +367,10 @@ object ImageUtil {
         top: Float,
         right: Float,
         bottom: Float,
-        paddingFraction: Float = 0.04f,
+        paddingFraction: Float = 0.008f,
     ): BufferedSource {
-        val padX = (right - left) * paddingFraction
-        val padY = (bottom - top) * paddingFraction
+        val padX = if (paddingFraction > 0f) minOf((right - left) * paddingFraction, 6f) else 0f
+        val padY = if (paddingFraction > 0f) minOf((bottom - top) * paddingFraction, 6f) else 0f
         val cropLeft = (left - padX).toInt().coerceIn(0, (bitmap.width - 1).coerceAtLeast(0))
         val cropTop = (top - padY).toInt().coerceIn(0, (bitmap.height - 1).coerceAtLeast(0))
         val cropRight = (right + padX).toInt().coerceIn(cropLeft + 1, bitmap.width)
@@ -401,7 +401,7 @@ object ImageUtil {
         top: Float,
         right: Float,
         bottom: Float,
-        paddingFraction: Float = 0.04f,
+        paddingFraction: Float = 0.008f,
     ): BufferedSource {
         val imageBitmap = decodeSampledBitmap(imageSource) ?: return imageSource
         return try {

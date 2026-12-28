@@ -120,6 +120,10 @@ class ReaderPreferences(
 
     fun customBrightnessValue() = preferenceStore.getInt("custom_brightness_value", 0)
 
+    fun blueLightFilter() = preferenceStore.getBoolean("pref_blue_light_filter", false)
+
+    fun blueLightFilterIntensity() = preferenceStore.getInt("pref_blue_light_filter_intensity", 35)
+
     fun colorFilter() = preferenceStore.getBoolean("pref_color_filter_key", false)
 
     fun colorFilterValue() = preferenceStore.getInt("color_filter_value", 0)

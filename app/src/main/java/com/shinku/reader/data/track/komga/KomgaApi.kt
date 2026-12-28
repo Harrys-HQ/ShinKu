@@ -15,13 +15,15 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import com.shinku.reader.core.common.util.lang.withIOContext
 import com.shinku.reader.core.common.util.system.logcat
-import uy.kohesive.injekt.injectLazy
+import uy.kohesive.injekt.Injekt
+import uy.kohesive.injekt.api.get
 
 private const val READLIST_API = "/api/v1/readlists"
 
 class KomgaApi(
     private val trackId: Long,
     private val client: OkHttpClient,
+    private val json: Json = Injekt.get(),
 ) {
 
     private val headers: Headers by lazy {
@@ -29,8 +31,6 @@ class KomgaApi(
             .add("User-Agent", "ShinKu v${BuildConfig.VERSION_NAME} (${BuildConfig.APPLICATION_ID})")
             .build()
     }
-
-    private val json: Json by injectLazy()
 
     suspend fun getTrackSearch(url: String): TrackSearch =
         withIOContext {
@@ -51,7 +51,7 @@ class KomgaApi(
 
                 val progress = client
                     .newCall(
-                        GET("${url.replace("/api/v1/series/", "/api/v2/series/")}/read-progress/com.shinku.reader", headers),
+                        GET("${url.replace("/api/v1/series/", "/api/v2/series/")}/read-progress/tachiyomi", headers),
                     )
                     .awaitSuccess().let {
                         with(json) {
@@ -88,7 +88,7 @@ class KomgaApi(
         }
         client.newCall(
             Request.Builder()
-                .url("${track.tracking_url.replace("/api/v1/series/", "/api/v2/series/")}/read-progress/com.shinku.reader")
+                .url("${track.tracking_url.replace("/api/v1/series/", "/api/v2/series/")}/read-progress/tachiyomi")
                 .headers(headers)
                 .put(payload.toRequestBody("application/json".toMediaType()))
                 .build(),

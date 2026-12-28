@@ -257,6 +257,17 @@ class PagerViewerAdapter(private val viewer: PagerViewer) : ViewPagerAdapter() {
         notifyDataSetChanged()
     }
 
+    fun getPanelProgress(page: ReaderPage): Pair<Int, Int>? {
+        if (page is InsertPage && page.panelCount > 1) {
+            return (page.panelIndex + 1) to page.panelCount
+        }
+        val firstSplit = joinedItems.firstOrNull {
+            val item = it.first
+            item is InsertPage && item.parent === page && item.panelCount > 1
+        }?.first as? InsertPage
+        return firstSplit?.let { 1 to it.panelCount }
+    }
+
     fun cleanupPageSplit() {
         val insertPages = joinedItems.filter { it.first is InsertPage }
         joinedItems.removeAll(insertPages)

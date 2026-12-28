@@ -266,7 +266,7 @@ abstract class PagerViewer(val activity: ReaderActivity) : Viewer {
     private fun onReaderPageSelected(page: ReaderPage, allowPreload: Boolean, forward: Boolean, hasExtraPage: Boolean) {
         val pages = page.chapter.pages ?: return
         logcat { "onReaderPageSelected: ${page.number}/${pages.size}" }
-        activity.onPageSelected(page, hasExtraPage)
+        activity.onPageSelected(page, hasExtraPage, adapter.getPanelProgress(page))
 
         // Notify holder of page change
         getPageHolder(page)?.onPageSelected(forward)
@@ -529,6 +529,13 @@ abstract class PagerViewer(val activity: ReaderActivity) : Viewer {
     fun onPageSplitPanels(currentPage: ReaderPage, newPages: List<InsertPage>) {
         activity.runOnUiThread {
             adapter.onPageSplitPanels(currentPage, newPages)
+            if (adapter.joinedItems.getOrNull(pager.currentItem)?.first === currentPage) {
+                activity.onPageSelected(
+                    currentPage,
+                    hasExtraPage = false,
+                    panelProgress = adapter.getPanelProgress(currentPage),
+                )
+            }
         }
     }
 

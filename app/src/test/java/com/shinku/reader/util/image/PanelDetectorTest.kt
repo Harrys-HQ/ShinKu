@@ -166,4 +166,61 @@ class PanelDetectorTest {
             panels,
         )
     }
+
+    @Test
+    fun `detectFromPixels splits side-by-side panels bridged by a speech bubble`() {
+        val width = 800
+        val height = 1000
+        val white = 0xFFFFFFFF.toInt()
+        val black = 0xFF000000.toInt()
+        val pixels = IntArray(width * height) { white }
+
+        fun drawBorderedPanel(left: Int, top: Int, right: Int, bottom: Int) {
+            for (y in top until bottom) {
+                for (x in left until right) {
+                    if (x < left + 3 || x >= right - 3 || y < top + 3 || y >= bottom - 3) {
+                        pixels[y * width + x] = black
+                    }
+                }
+            }
+        }
+
+        // Two side-by-side panels with a 24px vertical gutter at x = 388..412
+        drawBorderedPanel(20, 200, 388, 700)
+        drawBorderedPanel(412, 200, 780, 700)
+        // Speech bubble outline crossing the lower 25% of the gutter (y = 540..660)
+        drawBorderedPanel(330, 540, 470, 660)
+
+        val rtl = PanelDetector.detectFromPixels(pixels, width, height, isRtl = true)
+        assertEquals(2, rtl.size)
+        assertEquals(412f, rtl[0].left)
+        assertEquals(780f, rtl[0].right)
+        assertEquals(20f, rtl[1].left)
+        assertEquals(388f, rtl[1].right)
+
+        val ltr = PanelDetector.detectFromPixels(pixels, width, height, isRtl = false)
+        assertEquals(2, ltr.size)
+        assertEquals(20f, ltr[0].left)
+        assertEquals(412f, ltr[1].left)
+    }
+
+    @Test
+    fun `detectFromPixels does not split a single wide enclosed panel with white interior`() {
+        val width = 800
+        val height = 1000
+        val white = 0xFFFFFFFF.toInt()
+        val black = 0xFF000000.toInt()
+        val pixels = IntArray(width * height) { white }
+
+        for (y in 200 until 700) {
+            for (x in 20 until 780) {
+                if (x < 23 || x >= 777 || y < 203 || y >= 697) {
+                    pixels[y * width + x] = black
+                }
+            }
+        }
+
+        val panels = PanelDetector.detectFromPixels(pixels, width, height, isRtl = true)
+        assertEquals(1, panels.size)
+    }
 }

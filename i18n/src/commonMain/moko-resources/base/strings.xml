@@ -340,7 +340,7 @@
 
     <string name="label_shinku_features">ShinKu Features</string>
     <string name="pref_smart_categorizer">Smart Categorizer</string>
-    <string name="pref_smart_categorizer_summary">Automatically organize your library into Reading, Queue, Finished, and Dropped</string>
+    <string name="pref_smart_categorizer_summary">Organize by reading status or classify titles into your custom categories with AI</string>
     <string name="smart_categorizer_all">Library</string>
     <string name="smart_categorizer_reading">Reading</string>
     <string name="smart_categorizer_queue">Queue</string>
@@ -348,6 +348,32 @@
     <string name="smart_categorizer_dropped">Dropped</string>
     <string name="action_start_smart_categorizer">Start categorizer</string>
     <string name="notification_smart_categorizing">Categorizing series…</string>
+    <string name="smart_categorizer_mode_ai">AI Custom</string>
+    <string name="smart_categorizer_mode_status">Status</string>
+    <string name="smart_categorizer_ai_not_configured">Configure an AI provider in Settings → ShinKu to use AI custom categorization.</string>
+    <string name="smart_categorizer_no_categories">Create custom categories (such as Manga, Manhwa, or Comics) before running AI categorization.</string>
+    <string name="smart_categorizer_manage_categories">Manage categories</string>
+    <string name="smart_categorizer_target_categories">Target categories</string>
+    <string name="smart_categorizer_select_all">Select all</string>
+    <string name="smart_categorizer_clear">Clear</string>
+    <string name="smart_categorizer_scope_title">Series to evaluate</string>
+    <string name="smart_categorizer_scope_outside">Not yet in selected categories</string>
+    <string name="smart_categorizer_scope_all">All library series</string>
+    <string name="smart_categorizer_apply_mode_title">When applying</string>
+    <string name="smart_categorizer_apply_add">Add to existing categories</string>
+    <string name="smart_categorizer_apply_replace">Replace selected categories</string>
+    <string name="smart_categorizer_preview_action">Preview AI categorization</string>
+    <string name="smart_categorizer_running_batch">Classifying batch %1$d of %2$d…</string>
+    <string name="smart_categorizer_preview_summary">Evaluated %1$d series · %2$d unmatched</string>
+    <string name="smart_categorizer_preview_empty">No series matched the selected categories.</string>
+    <string name="smart_categorizer_apply_action">Apply (%1$d)</string>
+    <string name="smart_categorizer_discard_action">Discard</string>
+    <string name="smart_categorizer_applied_count">Updated categories for %1$d series</string>
+    <string name="smart_categorizer_undo_action">Undo last apply</string>
+    <string name="smart_categorizer_undone">Restored previous categories</string>
+    <string name="smart_categorizer_status_title">Reading Status Organizer</string>
+    <string name="smart_categorizer_status_description">Locally organizes your entire library into Library, Reading, Queue, Finished, and Dropped based on reading progress and publication status. Existing custom categories are preserved.</string>
+    <string name="smart_categorizer_status_started">Status organizer started in background</string>
 
     <string name="reading_journey_title">Your Reading Journey</string>
     <string name="reading_journey_chapters_read">Chapters read</string>
@@ -454,6 +480,7 @@
     <string name="error_repo_exists">This extension store already exists!</string>
     <string name="action_delete_repo">Delete extension store</string>
     <string name="invalid_repo_name">Invalid extension store URL</string>
+    <string name="error_repo_fetch_failed">Could not load repository metadata (repo.json not found or unreachable)</string>
     <string name="delete_repo_confirmation">Do you wish to delete the extension store \"%s\"?</string>
     <string name="add_repo_confirmation">Do you wish to add the extension store \"%s\"?</string>
     <string name="action_open_repo">Open source repo</string>
@@ -508,6 +535,8 @@
     <string name="pref_grayscale">Grayscale</string>
     <string name="pref_inverted_colors">Inverted</string>
     <string name="pref_custom_color_filter">Custom color filter</string>
+    <string name="pref_blue_light_filter">Blue light filter</string>
+    <string name="pref_blue_light_filter_intensity">Blue light filter intensity</string>
     <string name="pref_color_filter_mode">Color filter blend mode</string>
     <string name="filter_mode_overlay">Overlay</string>
     <string name="filter_mode_multiply">Multiply</string>
@@ -1179,6 +1208,7 @@
     <string name="remote_ai_recap_title">Send read chapter names and series details to AI?</string>
     <string name="remote_ai_metadata_title">Send series details to AI?</string>
     <string name="remote_ai_recommendations_title">Send recent titles and favorite genres to AI?</string>
+    <string name="remote_ai_categorizer_title">Send library titles and custom categories to AI?</string>
     <string name="remote_ai_context_page">Include page text</string>
     <string name="remote_ai_context_translation">Include page text and matching glossary terms</string>
     <string name="remote_ai_context_series">Include series details</string>
