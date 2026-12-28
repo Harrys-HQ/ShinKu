@@ -1,6 +1,44 @@
 # ShinKu project memory
 
-Last updated: 2026-12-23. Latest stable release: `2.8.12` (`163`). Latest preview release: `2.8.13-preview.1` (`164`). Baseline review commit: `19121ebce1`.
+Last updated: 2026-12-28. Latest stable release: `2.8.13` (`165`). Latest preview release: `2.8.13-preview.1` (`164`). Baseline review commit: `19121ebce1`.
+
+## Owner standing preference — Detailed memory & review summaries
+
+- Always record detailed output of **changes made, approach/rationale, verification results, and overall outcome** in `PROJECT_MEMORY.md` (and in session summaries) so the owner can review alignment and confirm everything is on the right track before release.
+
+## Stable 2.8.13 published — December 28
+
+- Published [ShinKu 2.8.13](https://github.com/Harrys-HQ/ShinKu/releases/tag/v2.8.13) (`versionCode = 165`) from `0bcc54cebe` on `origin/main` with all five `devRelease` APKs uploaded and verified (`arm64-v8a`, `armeabi-v7a`, `universal`, `x86`, `x86_64`), and updated `docs/version.json`, `docs/CHANGELOG.md`, and `changelog_release.xml`.
+
+### Changes & Approach
+- **`#100` — AI-assisted custom category categorization**:
+  - Kept the existing local status organizer (`SmartCategorizer` / `SmartCategorizerJob`) intact, and added `AiCustomCategorizer` (`app/.../domain/category/interactor/AiCustomCategorizer.kt`, registered in `DomainModule.kt`) + `SmartCategorizerScreen.kt` / `SmartCategorizerContent.kt` / `SmartCategorizerCards.kt`.
+  - **Approach**: Two-mode UI (**AI Custom** vs **Status**), reachable from **Settings → ShinKu → Smart Categorizer** (`SettingsShinKuSettingsScreen.kt`) and **Categories** `AppBar` (`CategoryScreen.kt`). Evaluates library series (either outside selected categories or all library) in batches of 60 against user-selected custom categories via `sendApprovedAiContext` consent (`RemoteAiConsentDialog`), filters hallucinated IDs, supports **Add to existing** / **Replace selected**, provides an interactive per-assignment preview checklist, and records an `UndoSnapshot` for one-tap rollback.
+- **`#99` — Blue Light Filter**:
+  - Added `blueLightFilter()` and `blueLightFilterIntensity()` (`ReaderPreferences.kt`), a warm amber `SrcOver` overlay pass `blueLightFilterColor` (`ReaderContentOverlay.kt`, wired in `ReaderActivity.kt`), and a toggle + `10..80` intensity slider in **Reader Settings → Color Filter** (`ColorFilterPage.kt`).
+- **`#87` — Split Panels follow-up (`1/N` indicator, no-bleed crop, bridged gutters)**:
+  - **Subpage indicator**: Added `panelCount` to `InsertPage.kt`, populated it in `PagerPageHolder.kt`, added `getPanelProgress` in `PagerViewerAdapter.kt`, wired updates through `PagerViewer.kt` / `ReaderActivity.kt` / `ReaderViewModel.kt`, and formatted `page / total · panel/panelCount` (e.g., `10 / 69 · 1/4`) in `ReaderPageIndicator.kt`.
+  - **No-bleed crop**: Inspected the reporter's screenshots (`issue87_1.png`, `issue87_2.png`) and reduced `cropBitmapRect` / `cropRect` default `paddingFraction` in `ImageUtil.kt` from `0.04f` to `0.008f` capped at `6f` px so tall panels do not pull in neighboring panel borders.
+  - **Speech-bubble-bridged vertical gutters**: Added `findBridgedVerticalGutter` fallback in `PanelDetector.kt` for wide regions (`w >= minPanelWidth * 2 + minVerticalGutter` and `w >= h * 0.85f`), requiring a broken top/bottom border edge, `>= 40%` continuous background run from that edge, and `>= 55%` background pixels in the column so single enclosed white-interior panels are not falsely split.
+- **`#101` — Extension repo fetch failure vs Invalid URL clarity**:
+  - Verified live `keiyoushi/extensions` URLs return HTTP `404` on `repo.json`. Added `CreateExtensionRepo.Result.RepoFetchFailed` (`domain/.../CreateExtensionRepo.kt`) and mapped it to `error_repo_fetch_failed` (`ExtensionReposScreenModel.kt`, `strings.xml`) so unreachable/missing `repo.json` is no longer mislabeled as `Invalid extension store URL`.
+- **`#102` — Komga tracker endpoint fix**:
+  - Restored `/read-progress/tachiyomi` (from `/read-progress/com.shinku.reader` introduced during package rename) for both `GET` and `PUT` in `KomgaApi.kt`, and accepted `json: Json = Injekt.get()` for clean testing. Audited `Kavita` and `Suwayomi`: their `com.shinku.reader.extension.*` strings are only in `getAcceptedSources()` alongside `eu.kanade.tachiyomi.extension.*`.
+- **Safe upstream ports (`mihon/main`)**:
+  - Ported: `MainActivity.onAttachedToWindow()` ColorOS 17 predictive back fix (`611c9ccba9`); `WebViewUtil.setDevice` / `setFormFactor` client hints (`f6e7317777`); `CombinedCircularProgressIndicator` `graphicsLayer` rotation deferral (`4deac84f30`); `ReaderViewModel` monotonic `TimeSource.Monotonic.markNow()` read timer (`cb58711f26`); `SecureActivityDelegate` monotonic `SystemClock.elapsedRealtime()` app-lock delay (`1f889493df`); `MyAnimeListApi` clearing removed `started_reading_date`/`finished_reading_date` (`3a328e0790`); and `EpubFile.parseEpubDate` for `Z`, ISO/4-digit offsets, and `yyyy-MM-dd` dates (`561cc77dc4`, adapted to `java.time`).
+  - Confirmed `EHentai.kt` already had the iterative `getPageList` loop (`sy/master` `6f9357a21b`); skipped `AdaptiveSheet` (`f0c8ccac15`) because ShinKu uses `AnchoredDraggableState` instead of `ModalBottomSheet`; excluded high-risk refactors (`kotlin.time` migration, `tachiyomix 1.7`, WebGPU/Gradle 9.9/Coil 3.7, Data Saver/MangaDex rewrites).
+
+### Verification Results
+- `.\gradlew.bat compileDevReleaseKotlin --console=plain`: **PASSED** after final code edits.
+- Targeted JVM unit tests (`--no-daemon`):
+  - `:app:testDevDebugUnitTest`: `AiCustomCategorizerTest` (6/6), `ReaderEnhancementsTest` (2/2), `KomgaApiEndpointTest` (1/1), `EpubDateParseTest` (2/2), `PanelDetectorTest` (8/8), `SplitPanelsLogicTest` (4/4) — **23/23 PASSED**.
+  - `:domain:testDebugUnitTest`: `CreateExtensionRepoTest` (3/3) — **3/3 PASSED**.
+- `.\gradlew.bat assembleDevRelease --build-cache --parallel --quiet --console=plain`: **PASSED** on `0bcc54cebe` (`versionCode = 165`, `versionName = "2.8.13"`), producing all 5 APKs (`arm64-v8a`, `armeabi-v7a`, `universal`, `x86`, `x86_64`) uploaded to `v2.8.13`.
+
+### Overall Outcome
+- **Closed with `v2.8.13` release links**: `#102`, `#101`, `#100`, `#99`, and `#87`.
+- **Remaining open (larger features)**: `#88` (User content profile), `#72` (English Community connector + UI), `#61` (Kototoro/Usagi export).
+- **Working tree state**: Clean on `origin/main` (only untracked `package-lock.json` remains local).
 
 ## Preview 2.8.13-preview.1 published — December 23
 
