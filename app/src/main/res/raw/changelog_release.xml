@@ -1,5 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <changelog bulletedList="true">
+    <changelogversion versionName="2.8.14" changeDate="December 29, 2026">
+        <changelogtext>[b]Split Panels Cropping Fix (#104)[/b]. Improved background and gutter detection for full-bleed screentone and dark flashback pages, and aligned minimum panel height and width thresholds so shorter multi-panel strips split cleanly without bleeding into adjacent panels.</changelogtext>
+        <changelogtext>[b]StubSource Crash Fix &amp; Inline Suggestions (#103)[/b]. Fixed ClassCastException crashes on uninstalled or disabled extensions across Recommendations, Browse Recommendations, and Batch Recommendations so they fall back to tracker recommenders; kept Inline Suggestions visible for all sources with a same-source author/genre fallback and hardened AniList/MyAnimeList parsing.</changelogtext>
+        <changelogtext>[b]More Menu &amp; Statistics Sync + Streak Awareness[/b]. Synced the More menu user card stats, badges, and streak shields live on tab return and resume, and added a Streak-at-Risk / Shield-Active warning banner with a 1-tap Check In button on both cards.</changelogtext>
+        <changelogtext>[b]Daily Sanctuary Quests (+1 Shield) &amp; Check-In History[/b]. Added +1 Shield rewards for non-chapter daily quests (Deep Sanctuary Focus 15m reading and Sanctuary Check-In), persisted check-in history (365 days) for multi-day streak continuity and heatmap visibility, and made shield pills tappable for a full Shield Breakdown dialog.</changelogtext>
+        <changelogtext>[b]Longest Streak, Next Milestones &amp; Evening Streak Reminder[/b]. Added personal-best Longest Streak tracking, a Next Milestones teaser card on the Statistics Overview tab, and an opt-in 8:00 PM Evening Streak Reminder notification under Settings → ShinKu → Interface Enhancements.</changelogtext>
+    </changelogversion>
     <changelogversion versionName="2.8.13" changeDate="December 28, 2026">
         <changelogtext>[b]Merry Christmas &amp; Happy Holidays![/b] Sorry for the delay past the expected weekend release — I was away for the holiday season. Thank you for your patience and support!</changelogtext>
         <changelogtext>[b]AI-Assisted Custom Categories (#100)[/b]. Smart Categorizer (in Settings → ShinKu and Categories) now includes an AI Custom mode to sort titles into your own custom categories with consent preview, per-title approval checkboxes, Add/Replace modes, and one-tap Undo, alongside the local Status organizer.</changelogtext>

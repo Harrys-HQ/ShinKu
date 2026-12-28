@@ -1,5 +1,12 @@
 package com.shinku.reader.domain.history.model
 
+enum class StreakStatus {
+    INACTIVE,
+    SAFE_TODAY,
+    AT_RISK,
+    SHIELD_ACTIVE,
+}
+
 data class DailyQuest(
     val id: String,
     val title: String,
@@ -7,6 +14,7 @@ data class DailyQuest(
     val current: Int,
     val target: Int,
     val xpReward: Int,
+    val grantsShield: Boolean = false,
     val isCompleted: Boolean = current >= target,
 ) {
     val progress: Float
@@ -23,6 +31,8 @@ data class SanctuaryLevelInfo(
     val streakShields: Int,
     val shieldProtectedDays: Int,
     val dailyQuests: List<DailyQuest>,
+    val streakStatus: StreakStatus = StreakStatus.INACTIVE,
+    val dailyCheckInDone: Boolean = false,
 )
 
 object SanctuaryXpEngine {
@@ -36,6 +46,8 @@ object SanctuaryXpEngine {
         dailyChaptersToday: Int = 0,
         dailyMinutesToday: Int = 0,
         shieldProtectedDays: Int = 0,
+        dailyCheckInDone: Boolean = false,
+        streakStatus: StreakStatus = StreakStatus.INACTIVE,
     ): SanctuaryLevelInfo {
         val hoursRead = totalDurationMs / (1000L * 60L * 60L)
         val badgeXp = earnedBadges.sumOf { badge ->
@@ -56,14 +68,7 @@ object SanctuaryXpEngine {
                 current = dailyChaptersToday.coerceAtMost(1),
                 target = 1,
                 xpReward = 50,
-            ),
-            DailyQuest(
-                id = "daily_momentum",
-                title = "Chapter Momentum",
-                description = "Complete 3 chapters today",
-                current = dailyChaptersToday.coerceAtMost(3),
-                target = 3,
-                xpReward = 75,
+                grantsShield = false,
             ),
             DailyQuest(
                 id = "daily_focus",
@@ -72,6 +77,16 @@ object SanctuaryXpEngine {
                 current = dailyMinutesToday.coerceAtMost(15),
                 target = 15,
                 xpReward = 100,
+                grantsShield = true,
+            ),
+            DailyQuest(
+                id = "daily_checkin",
+                title = "Sanctuary Check-In",
+                description = "Check in to your library today",
+                current = if (dailyCheckInDone) 1 else 0,
+                target = 1,
+                xpReward = 50,
+                grantsShield = true,
             ),
         )
 
@@ -112,8 +127,9 @@ object SanctuaryXpEngine {
             else -> "Sanctuary Initiate"
         }
 
-        // Earn 1 Streak Shield for every 7 days of streak (plus 1 base shield), minus shields used
-        val earnedShields = 1 + (currentStreak / 7) + if (dailyQuests.all { it.isCompleted }) 1 else 0
+        // Earn 1 Streak Shield for every 7 days of streak (plus 1 base shield), plus +1 per non-chapter daily quest
+        val questShields = dailyQuests.count { it.isCompleted && it.grantsShield }
+        val earnedShields = 1 + (currentStreak / 7) + questShields
         val availableShields = (earnedShields - shieldProtectedDays).coerceIn(0, 5)
 
         return SanctuaryLevelInfo(
@@ -126,6 +142,8 @@ object SanctuaryXpEngine {
             streakShields = availableShields,
             shieldProtectedDays = shieldProtectedDays,
             dailyQuests = dailyQuests,
+            streakStatus = streakStatus,
+            dailyCheckInDone = dailyCheckInDone,
         )
     }
 }

@@ -1,23 +1,31 @@
 package com.shinku.reader.presentation.more.stats.components
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.shinku.reader.domain.history.model.DailyQuest
@@ -26,14 +34,26 @@ import com.shinku.reader.presentation.core.components.SanctuaryProgressBar
 import com.shinku.reader.presentation.core.components.SanctuarySectionHeader
 import com.shinku.reader.presentation.core.theme.SanctuaryBrushes
 import com.shinku.reader.presentation.core.theme.SanctuaryShapes
+import com.shinku.reader.presentation.more.components.ShieldBreakdownDialog
 
 @Composable
 fun DailySanctuaryQuestsCard(
     levelInfo: SanctuaryLevelInfo,
     modifier: Modifier = Modifier,
+    currentStreak: Int = 0,
+    onDailyCheckIn: (() -> Unit)? = null,
 ) {
     val completedCount = levelInfo.dailyQuests.count { it.isCompleted }
     val totalCount = levelInfo.dailyQuests.size
+    var showShieldDialog by remember { mutableStateOf(false) }
+
+    if (showShieldDialog) {
+        ShieldBreakdownDialog(
+            currentStreak = currentStreak,
+            levelInfo = levelInfo,
+            onDismiss = { showShieldDialog = false },
+        )
+    }
 
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -51,6 +71,9 @@ fun DailySanctuaryQuestsCard(
                     overline = "DAILY COMMISSIONS ($completedCount/$totalCount)",
                 )
                 Surface(
+                    modifier = Modifier
+                        .clip(SanctuaryShapes.pill)
+                        .clickable { showShieldDialog = true },
                     shape = SanctuaryShapes.pill,
                     color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
                 ) {
@@ -66,7 +89,7 @@ fun DailySanctuaryQuestsCard(
                             modifier = Modifier.size(14.dp),
                         )
                         Text(
-                            text = "${levelInfo.streakShields} Shields",
+                            text = if (levelInfo.streakShields == 1) "1 Shield" else "${levelInfo.streakShields} Shields",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary,
@@ -76,14 +99,20 @@ fun DailySanctuaryQuestsCard(
             }
 
             levelInfo.dailyQuests.forEach { quest ->
-                QuestRow(quest = quest)
+                QuestRow(
+                    quest = quest,
+                    onDailyCheckIn = onDailyCheckIn,
+                )
             }
         }
     }
 }
 
 @Composable
-private fun QuestRow(quest: DailyQuest) {
+private fun QuestRow(
+    quest: DailyQuest,
+    onDailyCheckIn: (() -> Unit)? = null,
+) {
     Surface(
         shape = SanctuaryShapes.medium,
         color = if (quest.isCompleted) {
@@ -111,7 +140,7 @@ private fun QuestRow(quest: DailyQuest) {
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
@@ -121,6 +150,31 @@ private fun QuestRow(quest: DailyQuest) {
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
+                    if (quest.grantsShield) {
+                        Surface(
+                            shape = SanctuaryShapes.pill,
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Shield,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(11.dp),
+                                )
+                                Text(
+                                    text = "+1 Shield",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                        }
+                    }
                     Text(
                         text = "+${quest.xpReward} XP",
                         style = MaterialTheme.typography.labelSmall,
@@ -137,6 +191,20 @@ private fun QuestRow(quest: DailyQuest) {
                     progress = quest.progress,
                     height = 5.dp,
                 )
+                if (quest.id == "daily_checkin" && !quest.isCompleted && onDailyCheckIn != null) {
+                    FilledTonalButton(
+                        onClick = onDailyCheckIn,
+                        shape = SanctuaryShapes.pill,
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                        modifier = Modifier.heightIn(min = 44.dp),
+                    ) {
+                        Text(
+                            text = "Check In",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                }
             }
         }
     }

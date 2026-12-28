@@ -1,5 +1,13 @@
 # ShinKu Changelog
 
+## 2.8.14 (2026-12-29)
+
+- **Split Panels Cropping Fix (#104).** Improved background and gutter detection for full-bleed screentone and dark flashback pages, and aligned minimum panel height and width thresholds so shorter multi-panel strips split cleanly without bleeding into adjacent panels.
+- **StubSource Crash Fix & Inline Suggestions (#103).** Replaced unsafe `CatalogueSource` casts across Recommendations, Browse Recommendations, and Batch Recommendations so uninstalled or disabled sources fall back to tracker recommenders without crashing; kept Inline Suggestions visible for all sources with a same-source author/genre fallback and hardened AniList/MyAnimeList parsing.
+- **More Menu & Statistics Sync + Streak Awareness.** Synced the More menu user card stats, badges, and streak shields live on tab return and resume, and added a Streak-at-Risk / Shield-Active warning banner with a 1-tap **Check In** button on both cards.
+- **Daily Sanctuary Quests (+1 Shield) & Check-In History.** Added `+1 Shield` rewards for non-chapter daily quests (**Deep Sanctuary Focus** 15m reading and **Sanctuary Check-In**), persisted check-in history (365 days) for multi-day streak continuity and heatmap visibility, and made shield pills tappable for a full **Shield Breakdown** dialog.
+- **Longest Streak, Next Milestones & Evening Streak Reminder.** Added personal-best **Longest Streak** tracking, a **Next Milestones** teaser card on the Statistics Overview tab, and an opt-in 8:00 PM **Evening Streak Reminder** notification under **Settings → ShinKu → Interface Enhancements**.
+
 ## 2.8.13 (2026-12-28)
 
 > **Merry Christmas & Happy Holidays!** Sorry for the delay past the expected weekend release — I was away for the holiday season. Thank you for your patience, feedback, and continued support!

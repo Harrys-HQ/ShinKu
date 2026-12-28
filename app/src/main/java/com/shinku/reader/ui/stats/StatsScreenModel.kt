@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
+import uy.kohesive.injekt.api.get
 import kotlin.time.DurationUnit
 import kotlin.time.toDuration
 
@@ -43,15 +44,20 @@ class StatsScreenModel(
 ) : StateScreenModel<StatsScreenState>(StatsScreenState.Loading) {
 
     private val loggedInTrackers by lazy { trackerManager.loggedInTrackers() }
+    private val shinkuPreferences: com.shinku.reader.exh.source.ShinKuPreferences by lazy {
+        uy.kohesive.injekt.Injekt.get()
+    }
 
     // SY -->
     private val _allRead = MutableStateFlow(false)
     val allRead = _allRead.asStateFlow()
+    private val _refreshTrigger = MutableStateFlow(0)
     // SY <--
 
     init {
         // SY -->
-        _allRead.onEach { allRead ->
+        kotlinx.coroutines.flow.combine(_allRead, _refreshTrigger) { allRead, _ -> allRead }
+            .onEach { allRead ->
             mutableState.update { StatsScreenState.Loading }
             val nextState = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
                 val libraryManga = getLibraryManga.await() + if (allRead) {
@@ -101,9 +107,12 @@ class StatsScreenModel(
                     trackedTitleCount = trackersStatData.trackedTitleCount,
                     trackerCount = trackersStatData.trackerCount,
                     readChapterCount = chaptersStatData.readChapterCount,
+                    dailyCheckInDate = shinkuPreferences.lastDailyCheckInDate().get(),
+                    dailyCheckInDates = shinkuPreferences.dailyCheckInDates().get(),
                 )
                 val streaksStatData = StatsData.Streaks(
                     currentStreak = readingStats.currentStreak,
+                    longestStreak = readingStats.longestStreak,
                 )
                 val genresStatData = StatsData.Genres(
                     topGenres = readingStats.bestGenres,
@@ -210,6 +219,17 @@ class StatsScreenModel(
         _allRead.value = !_allRead.value
     }
 
+    fun performDailyCheckIn() {
+        val updated = com.shinku.reader.domain.history.interactor.GetReadingStats.recordCheckIn(
+            shinkuPreferences.dailyCheckInDates().get(),
+        )
+        shinkuPreferences.dailyCheckInDates().set(updated)
+        shinkuPreferences.lastDailyCheckInDate().set(
+            com.shinku.reader.domain.history.interactor.GetReadingStats.todayDateKey(),
+        )
+        _refreshTrigger.update { it + 1 }
+    }
+
     fun getWrappedSummary(context: android.content.Context): String {
         val state = state.value as? StatsScreenState.Success ?: return ""
 
@@ -228,6 +248,9 @@ class StatsScreenModel(
             append("📚 Titles in Library: ${state.overview.libraryMangaCount}\n")
             append("✅ Completed: ${state.overview.completedMangaCount}\n")
             append("🔥 Current Streak: ${state.streaks.currentStreak} days\n")
+            if (state.streaks.longestStreak > state.streaks.currentStreak) {
+                append("🏅 Longest Streak: ${state.streaks.longestStreak} days\n")
+            }
             append("🏆 Badges Unlocked: ${state.milestones.earnedBadges.size}\n\n")
 
             if (state.genres.topGenres.isNotEmpty()) {

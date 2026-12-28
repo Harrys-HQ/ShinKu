@@ -569,12 +569,12 @@ class MangaScreenModel(
     }
 
     private fun loadInlineSuggestions(manga: Manga, source: Source) {
-        if (source !is CatalogueSource || source.isLocalOrStub()) return
         screenModelScope.launchIO {
             updateSuccessState { it.copy(isLoadingSuggestions = true) }
             val candidates = mutableListOf<Manga>()
             try {
-                val allSources = RecommendationPagingSource.createSources(manga, source)
+                val catalogueSource = source as? CatalogueSource
+                val allSources = RecommendationPagingSource.createSources(manga, catalogueSource)
                 val primarySources = buildList {
                     allSources.filter { it.associatedSourceId != null }.forEach { add(it) }
                     allSources.firstOrNull { it is AniListPagingSource }?.let { add(it) }
@@ -606,6 +606,24 @@ class MangaScreenModel(
                 }.awaitAll()
 
                 perSourceResults.forEach { candidates.addAll(it) }
+
+                if (candidates.isEmpty() && catalogueSource != null && !catalogueSource.isLocalOrStub()) {
+                    val fallbackQuery = buildSameSourceFallbackQuery(manga)
+                    if (fallbackQuery != null) {
+                        try {
+                            val page = withTimeoutOrNull(6_000L) {
+                                catalogueSource.getSearchManga(1, fallbackQuery, catalogueSource.getFilterList())
+                            }
+                            page?.mangas?.forEach { sManga ->
+                                candidates.add(networkToLocalManga(sManga.toDomainManga(catalogueSource.id)))
+                            }
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: Exception) {
+                            // Ignore fallback search failures
+                        }
+                    }
+                }
             } finally {
                 val deduped = deduplicateInlineSuggestions(manga.ogTitle, candidates)
                 updateSuccessState {
@@ -2185,6 +2203,19 @@ class MangaScreenModel(
     }
 
     companion object {
+        private val GENERIC_MEDIA_TAGS = setOf("manga", "manhwa", "manhua", "webtoon", "comic")
+
+        internal fun buildSameSourceFallbackQuery(manga: Manga): String? {
+            val author = manga.author?.trim()?.takeIf { it.length >= 2 }
+            if (author != null) return author
+
+            val genres = manga.genre.orEmpty()
+                .map { it.trim() }
+                .filter { it.length >= 2 }
+            return genres.firstOrNull { it.lowercase() !in GENERIC_MEDIA_TAGS }
+                ?: genres.firstOrNull()
+        }
+
         internal fun deduplicateInlineSuggestions(
             currentTitle: String,
             candidates: List<Manga>,

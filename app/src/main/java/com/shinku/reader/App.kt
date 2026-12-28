@@ -158,6 +158,7 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
                 RepoHealthScanJob.setupTask(this@App)
                 MangaEmbeddingJob.setupTask(this@App)
                 DatabaseMaintenanceWorker.setupPeriodicWork(this@App)
+                com.shinku.reader.data.notification.StreakReminderJob.setupTask(this@App)
 
                 // Updates widget update
                 WidgetManager(Injekt.get(), Injekt.get()).apply { init(scope) }

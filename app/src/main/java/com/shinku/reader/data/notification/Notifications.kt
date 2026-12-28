@@ -73,6 +73,12 @@ object Notifications {
     const val ID_INCOGNITO_MODE = -701
 
     /**
+     * Notification channel used for Sanctuary evening streak reminders
+     */
+    const val CHANNEL_STREAK_REMINDER = "streak_reminder_channel"
+    const val ID_STREAK_REMINDER = -702
+
+    /**
      * Notification channel and ids used for app and extension updates.
      */
     private const val GROUP_APK_UPDATES = "group_apk_updates"
@@ -165,6 +171,9 @@ object Notifications {
                 },
                 buildNotificationChannel(CHANNEL_INCOGNITO_MODE, IMPORTANCE_LOW) {
                     setName(context.stringResource(MR.strings.pref_incognito_mode))
+                },
+                buildNotificationChannel(CHANNEL_STREAK_REMINDER, IMPORTANCE_DEFAULT) {
+                    setName("Streak Reminders")
                 },
                 buildNotificationChannel(CHANNEL_APP_UPDATE, IMPORTANCE_DEFAULT) {
                     setGroup(GROUP_APK_UPDATES)

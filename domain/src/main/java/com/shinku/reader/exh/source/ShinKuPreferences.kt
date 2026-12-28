@@ -77,6 +77,14 @@ class ShinKuPreferences(
 
     fun streakShieldCount() = preferenceStore.getInt("pref_streak_shield_count", 1)
 
+    fun lastDailyCheckInDate() = preferenceStore.getString("pref_sanctuary_daily_checkin_date", "")
+
+    fun dailyCheckInDates() = preferenceStore.getStringSet("pref_sanctuary_daily_checkin_dates", emptySet())
+
+    fun streakReminderEnabled() = preferenceStore.getBoolean("pref_sanctuary_streak_reminder", false)
+
+    fun lastStreakReminderDate() = preferenceStore.getString("pref_sanctuary_last_streak_reminder_date", "")
+
     fun feedSourceFilter() = preferenceStore.getString("pref_feed_source_filter", "all")
 
     fun feedLanguageFilter() = preferenceStore.getString(

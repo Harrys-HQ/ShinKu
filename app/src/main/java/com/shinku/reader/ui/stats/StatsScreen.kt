@@ -74,6 +74,7 @@ class StatsScreen : Screen() {
                 paddingValues = paddingValues,
                 showShareDialog = showShareDialog,
                 onDismissShareDialog = { showShareDialog = false },
+                onDailyCheckIn = screenModel::performDailyCheckIn,
             )
         }
     }

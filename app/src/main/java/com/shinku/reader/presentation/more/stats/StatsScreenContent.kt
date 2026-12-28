@@ -48,6 +48,7 @@ import com.shinku.reader.presentation.more.stats.components.ActivityHeatmapCard
 import com.shinku.reader.presentation.more.stats.components.CircadianAndVelocityPanel
 import com.shinku.reader.presentation.more.stats.components.DailySanctuaryQuestsCard
 import com.shinku.reader.presentation.more.stats.components.GenreAndAuthorAffinityPanel
+import com.shinku.reader.presentation.more.stats.components.NextMilestonesCard
 import com.shinku.reader.presentation.more.stats.components.SanctuaryBentoOverview
 import com.shinku.reader.presentation.more.stats.components.SanctuaryShareCardDialog
 import com.shinku.reader.presentation.util.toDurationString
@@ -68,6 +69,7 @@ fun StatsScreenContent(
     paddingValues: PaddingValues,
     showShareDialog: Boolean = false,
     onDismissShareDialog: () -> Unit = {},
+    onDailyCheckIn: () -> Unit = {},
 ) {
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var showIdentityDialog by remember { mutableStateOf(false) }
@@ -151,6 +153,7 @@ fun StatsScreenContent(
                 streaks = state.streaks,
                 levelInfo = levelInfo,
                 onEditIdentity = { showIdentityDialog = true },
+                onDailyCheckIn = onDailyCheckIn,
             )
         }
 
@@ -175,7 +178,15 @@ fun StatsScreenContent(
                 ) {
                     when (SanctuaryStatsTab.entries[tabIndex]) {
                         SanctuaryStatsTab.OVERVIEW -> {
-                            DailySanctuaryQuestsCard(levelInfo = levelInfo)
+                            DailySanctuaryQuestsCard(
+                                levelInfo = levelInfo,
+                                currentStreak = state.streaks.currentStreak,
+                                onDailyCheckIn = onDailyCheckIn,
+                            )
+                            NextMilestonesCard(
+                                badges = state.milestones.badges,
+                                onViewAllBadges = { selectedTab = SanctuaryStatsTab.MASTERY.ordinal },
+                            )
                             SanctuaryBentoOverview(
                                 overview = state.overview,
                                 titles = state.titles,

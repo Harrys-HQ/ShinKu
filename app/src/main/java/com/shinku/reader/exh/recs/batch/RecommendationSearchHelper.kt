@@ -103,7 +103,7 @@ class RecommendationSearchHelper(val context: Context) {
 
                 val jobs = RecommendationPagingSource.createSources(
                     sourceManga,
-                    sourceManager.get(sourceManga.source) as CatalogueSource,
+                    sourceManager.get(sourceManga.source) as? CatalogueSource,
                 ).mapNotNull { source ->
                     // Apply source filters
                     if (source is TrackerRecommendationPagingSource && !SearchFlags.hasIncludeTrackers(flags)) {

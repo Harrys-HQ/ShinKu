@@ -23,7 +23,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -31,6 +34,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.shinku.reader.domain.history.model.SanctuaryLevelInfo
+import com.shinku.reader.domain.history.model.StreakStatus
 import com.shinku.reader.presentation.core.components.SanctuaryOverlineBadge
 import com.shinku.reader.presentation.core.components.SanctuaryProgressBar
 import com.shinku.reader.presentation.core.components.material.padding
@@ -39,6 +43,8 @@ import com.shinku.reader.presentation.core.theme.SanctuaryElevation
 import com.shinku.reader.presentation.core.theme.SanctuaryShapes
 import com.shinku.reader.presentation.core.theme.sanctuaryShadow
 import com.shinku.reader.presentation.more.components.SanctuaryAvatarBox
+import com.shinku.reader.presentation.more.components.ShieldBreakdownDialog
+import com.shinku.reader.presentation.more.components.StreakStatusBanner
 import com.shinku.reader.presentation.more.stats.data.StatsData
 import java.text.NumberFormat
 import java.util.Locale
@@ -52,10 +58,20 @@ internal fun SanctuaryStatsHeroCard(
     streaks: StatsData.Streaks,
     levelInfo: SanctuaryLevelInfo,
     onEditIdentity: () -> Unit,
+    onDailyCheckIn: (() -> Unit)? = null,
 ) {
     val numFormat = remember { NumberFormat.getIntegerInstance(Locale.US) }
     val headerTitle = remember(nickname) {
         nickname.ifBlank { "Sanctuary Chronicles" }
+    }
+    var showShieldDialog by remember { mutableStateOf(false) }
+
+    if (showShieldDialog) {
+        ShieldBreakdownDialog(
+            currentStreak = streaks.currentStreak,
+            levelInfo = levelInfo,
+            onDismiss = { showShieldDialog = false },
+        )
     }
 
     ElevatedCard(
@@ -128,6 +144,9 @@ internal fun SanctuaryStatsHeroCard(
                     Spacer(modifier = Modifier.width(8.dp))
 
                     Surface(
+                        modifier = Modifier
+                            .clip(SanctuaryShapes.pill)
+                            .clickable { showShieldDialog = true },
                         shape = SanctuaryShapes.pill,
                         color = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
                         border = BorderStroke(
@@ -176,8 +195,13 @@ internal fun SanctuaryStatsHeroCard(
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(15.dp),
                             )
+                            val streakLabel = if (streaks.longestStreak > streaks.currentStreak) {
+                                "${streaks.currentStreak}d Streak · Best ${streaks.longestStreak}d · Lv.${levelInfo.level}"
+                            } else {
+                                "${streaks.currentStreak}d Streak · Lv.${levelInfo.level}"
+                            }
                             Text(
-                                text = "${streaks.currentStreak}d Streak • Lv.${levelInfo.level}",
+                                text = streakLabel,
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.primary,
@@ -194,6 +218,19 @@ internal fun SanctuaryStatsHeroCard(
                     SanctuaryProgressBar(
                         progress = levelInfo.levelProgress,
                         height = 6.dp,
+                    )
+                }
+
+                if (levelInfo.streakStatus == StreakStatus.AT_RISK ||
+                    levelInfo.streakStatus == StreakStatus.SHIELD_ACTIVE
+                ) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    StreakStatusBanner(
+                        currentStreak = streaks.currentStreak,
+                        streakStatus = levelInfo.streakStatus,
+                        streakShields = levelInfo.streakShields,
+                        dailyCheckInDone = levelInfo.dailyCheckInDone,
+                        onDailyCheckIn = onDailyCheckIn,
                     )
                 }
 

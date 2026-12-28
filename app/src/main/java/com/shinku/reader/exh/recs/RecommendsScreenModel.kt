@@ -51,12 +51,12 @@ open class RecommendsScreenModel(
         ioCoroutineScope.launch {
             val recommendationSources = when (args) {
                 is RecommendsScreen.Args.SingleSourceManga -> {
-                    val manga = getManga.await(args.mangaId)!!
+                    val manga = getManga.await(args.mangaId) ?: return@launch
                     mutableState.update { it.copy(title = manga.title) }
 
                     RecommendationPagingSource.createSources(
                         manga,
-                        sourceManager.getOrStub(args.sourceId) as CatalogueSource,
+                        sourceManager.getOrStub(args.sourceId) as? CatalogueSource,
                     )
                 }
                 is RecommendsScreen.Args.MergedSourceMangas -> {

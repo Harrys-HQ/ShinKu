@@ -141,6 +141,18 @@ fun MangaSuggestionsSection(
                     }
                 }
             }
+        } else {
+            Text(
+                text = "No inline suggestions yet — tap below to browse all recommendation sources",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(
+                        horizontal = MaterialTheme.padding.medium,
+                        vertical = MaterialTheme.padding.extraSmall,
+                    ),
+            )
         }
 
         if (showSeeAllButton) {

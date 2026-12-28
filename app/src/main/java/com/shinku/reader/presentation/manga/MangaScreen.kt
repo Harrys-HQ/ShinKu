@@ -498,7 +498,7 @@ private fun MangaScreenSmallImpl(
                 }
 
                 item(key = MangaScreenItem.INFO_BUTTONS) {
-                    val showInlineSuggestions = !state.showRecommendationsInOverflow && !state.source.isLocalOrStub()
+                    val showInlineSuggestions = !state.showRecommendationsInOverflow
                     MangaInfoButtons(
                         showRecommendsButton = !state.showRecommendationsInOverflow && !showInlineSuggestions,
                         showMergeWithAnotherButton = state.showMergeWithAnother,
@@ -509,7 +509,7 @@ private fun MangaScreenSmallImpl(
                     )
                 }
 
-                if (!state.showRecommendationsInOverflow && !state.source.isLocalOrStub()) {
+                if (!state.showRecommendationsInOverflow) {
                     item(key = MangaScreenItem.SUGGESTIONS) {
                         MangaSuggestionsSection(
                             suggestions = state.suggestions,

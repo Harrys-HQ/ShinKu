@@ -927,6 +927,7 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
         uiPreferences: UiPreferences,
         shinkuPreferences: com.shinku.reader.exh.source.ShinKuPreferences,
     ): Preference.PreferenceGroup {
+        val context = LocalContext.current
         val previewsRowCount by uiPreferences.previewsRowCount().collectAsState()
         val nickname by shinkuPreferences.readerNickname().collectAsState()
         val equippedTitle by shinkuPreferences.equippedBadgeTitle().collectAsState()
@@ -954,6 +955,19 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
                     title = "Sanctuary Reader Identity",
                     subtitle = identitySubtitle,
                     onClick = { showIdentityDialog = true },
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = shinkuPreferences.streakReminderEnabled(),
+                    title = "Evening Streak Reminder",
+                    subtitle = "Notify at 8:00 PM if your daily reading streak is at risk",
+                    onValueChanged = { enabled ->
+                        com.shinku.reader.data.notification.StreakReminderJob.setupTask(
+                            context = context,
+                            enabled = enabled,
+                            forceUpdate = true,
+                        )
+                        true
+                    },
                 ),
                 Preference.PreferenceItem.SwitchPreference(
                     preference = uiPreferences.expandFilters(),

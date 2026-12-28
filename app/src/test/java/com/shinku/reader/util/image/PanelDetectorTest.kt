@@ -223,4 +223,91 @@ class PanelDetectorTest {
         val panels = PanelDetector.detectFromPixels(pixels, width, height, isRtl = true)
         assertEquals(1, panels.size)
     }
+
+    @Test
+    fun `detectFromPixels splits full-bleed gray screentone page with 13 percent bottom 3-panel strip`() {
+        // Reproduces #104 (Isekai Yakkyoku Ch. 72): 1080x975 full-bleed top panel with varying gray
+        // edge pixels, a 22px white horizontal gutter (y = 821..843), and a 3-panel bottom strip
+        // (y = 843..975, ~13.5% of height) separated by 18px white vertical gutters.
+        val width = 1080
+        val height = 975
+        val white = 0xFFFFFFFF.toInt()
+        val black = 0xFF000000.toInt()
+        val gray1 = 0xFFB1B1B1.toInt() // (177,177,177)
+        val gray2 = 0xFF5B5B5B.toInt() // (91,91,91)
+        val gray3 = 0xFF5D5D5D.toInt() // (93,93,93)
+        val pixels = IntArray(width * height) { white }
+
+        // Top full-bleed panel (y = 0..821) with varying gray edges
+        for (y in 0 until 821) {
+            for (x in 0 until width) {
+                pixels[y * width + x] = when {
+                    x < width / 3 -> gray1
+                    x < (width * 2) / 3 -> gray2
+                    else -> gray3
+                }
+            }
+        }
+        // Bottom border of top panel at y = 818..821
+        for (y in 818 until 821) {
+            for (x in 0 until width) {
+                pixels[y * width + x] = black
+            }
+        }
+
+        // Bottom 3-panel strip (y = 843..975) with 18px white vertical gutters
+        fun drawBottomPanel(left: Int, right: Int) {
+            for (y in 843 until height) {
+                for (x in left until right) {
+                    val isBorder = x < left + 3 || x >= right - 3 || y < 846 || y >= height - 3
+                    pixels[y * width + x] = if (isBorder) black else gray1
+                }
+            }
+        }
+        drawBottomPanel(0, 348)
+        drawBottomPanel(366, 714)
+        drawBottomPanel(732, 1080)
+
+        val rtl = PanelDetector.detectFromPixels(pixels, width, height, isRtl = true)
+        assertEquals(4, rtl.size)
+        assertEquals(0f, rtl[0].top)
+        assertEquals(821f, rtl[0].bottom)
+        assertEquals(732f, rtl[1].left)
+        assertEquals(366f, rtl[2].left)
+        assertEquals(0f, rtl[3].left)
+
+        val ltr = PanelDetector.detectFromPixels(pixels, width, height, isRtl = false)
+        assertEquals(4, ltr.size)
+        assertEquals(0f, ltr[1].left)
+        assertEquals(366f, ltr[2].left)
+        assertEquals(732f, ltr[3].left)
+    }
+
+    @Test
+    fun `detectFromPixels splits full-bleed flashback page with black horizontal gutter`() {
+        val width = 600
+        val height = 900
+        val black = 0xFF000000.toInt()
+        val gray1 = 0xFF888888.toInt()
+        val gray2 = 0xFF666666.toInt()
+        val pixels = IntArray(width * height) { black }
+
+        for (y in 0 until 430) {
+            for (x in 0 until width) {
+                pixels[y * width + x] = if (x % 2 == 0) gray1 else gray2
+            }
+        }
+        for (y in 450 until height) {
+            for (x in 0 until width) {
+                pixels[y * width + x] = if (x % 2 == 0) gray2 else gray1
+            }
+        }
+
+        val panels = PanelDetector.detectFromPixels(pixels, width, height, isRtl = true)
+        assertEquals(2, panels.size)
+        assertEquals(0f, panels[0].top)
+        assertEquals(430f, panels[0].bottom)
+        assertEquals(450f, panels[1].top)
+        assertEquals(900f, panels[1].bottom)
+    }
 }

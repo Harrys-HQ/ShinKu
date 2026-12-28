@@ -37,6 +37,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.shinku.reader.domain.history.model.SanctuaryLevelInfo
 import com.shinku.reader.domain.history.model.SanctuaryXpEngine
+import com.shinku.reader.domain.history.model.StreakStatus
 import com.shinku.reader.exh.source.ShinKuPreferences
 import com.shinku.reader.i18n.MR
 import com.shinku.reader.presentation.core.components.SanctuaryOverlineBadge
@@ -61,6 +62,7 @@ fun CommandProfileHeader(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     levelInfoOverride: SanctuaryLevelInfo? = null,
+    onDailyCheckIn: (() -> Unit)? = null,
 ) {
     val durationText = remember(readDuration) {
         formatDuration(readDuration)
@@ -80,6 +82,7 @@ fun CommandProfileHeader(
     val nickname by shinkuPreferences.readerNickname().collectAsState()
     val equippedTitle by shinkuPreferences.equippedBadgeTitle().collectAsState()
     var showEditDialog by remember { mutableStateOf(false) }
+    var showShieldDialog by remember { mutableStateOf(false) }
 
     val activeTitle = remember(equippedTitle, levelInfo.defaultRankTitle) {
         equippedTitle.ifBlank { levelInfo.defaultRankTitle }
@@ -88,6 +91,14 @@ fun CommandProfileHeader(
     if (showEditDialog) {
         ReaderIdentityDialog(
             onDismiss = { showEditDialog = false },
+        )
+    }
+
+    if (showShieldDialog) {
+        ShieldBreakdownDialog(
+            currentStreak = readStreak,
+            levelInfo = levelInfo,
+            onDismiss = { showShieldDialog = false },
         )
     }
 
@@ -164,9 +175,12 @@ fun CommandProfileHeader(
                     Spacer(modifier = Modifier.width(8.dp))
 
                     Surface(
-                        modifier = Modifier.semantics(mergeDescendants = true) {
-                            contentDescription = "${levelInfo.streakShields} streak shields"
-                        },
+                        modifier = Modifier
+                            .semantics(mergeDescendants = true) {
+                                contentDescription = "${levelInfo.streakShields} streak shields"
+                            }
+                            .clip(SanctuaryShapes.pill)
+                            .clickable { showShieldDialog = true },
                         shape = SanctuaryShapes.pill,
                         color = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
                         border = BorderStroke(
@@ -227,7 +241,30 @@ fun CommandProfileHeader(
                     )
                 }
 
+                if (levelInfo.streakStatus == StreakStatus.AT_RISK ||
+                    levelInfo.streakStatus == StreakStatus.SHIELD_ACTIVE
+                ) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    StreakStatusBanner(
+                        currentStreak = readStreak,
+                        streakStatus = levelInfo.streakStatus,
+                        streakShields = levelInfo.streakShields,
+                        dailyCheckInDone = levelInfo.dailyCheckInDone,
+                        onDailyCheckIn = onDailyCheckIn,
+                    )
+                }
+
                 Spacer(modifier = Modifier.height(14.dp))
+
+                val streakValueColor = when (levelInfo.streakStatus) {
+                    StreakStatus.SHIELD_ACTIVE -> MaterialTheme.colorScheme.error
+                    StreakStatus.AT_RISK -> if (levelInfo.streakShields == 0) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        MaterialTheme.colorScheme.tertiary
+                    }
+                    else -> MaterialTheme.colorScheme.primary
+                }
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -246,6 +283,7 @@ fun CommandProfileHeader(
                     MetricPill(
                         value = pluralStringResource(MR.plurals.day, readStreak, readStreak),
                         label = "Streak",
+                        valueColor = streakValueColor,
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -259,6 +297,7 @@ private fun MetricPill(
     value: String,
     label: String,
     modifier: Modifier = Modifier,
+    valueColor: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.primary,
 ) {
     Surface(
         modifier = modifier,
@@ -276,7 +315,7 @@ private fun MetricPill(
                 style = MaterialTheme.typography.titleMedium.copy(
                     fontWeight = FontWeight.ExtraBold,
                 ),
-                color = MaterialTheme.colorScheme.primary,
+                color = valueColor,
                 textAlign = TextAlign.Center,
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,

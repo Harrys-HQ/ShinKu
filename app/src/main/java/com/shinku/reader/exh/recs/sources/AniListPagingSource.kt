@@ -87,15 +87,23 @@ class AniListPagingSource(manga: Manga) : TrackerRecommendationPagingSource(
             .ifEmpty { throw NoResultsException() }
             .filter()
 
-        return media.flatMap { it.jsonObject["recommendations"]!!.jsonObject["edges"]!!.jsonArray }.map {
-            val rec = it.jsonObject["node"]!!.jsonObject["mediaRecommendation"]!!.jsonObject
+        return media.flatMap {
+            it.jsonObject["recommendations"]?.jsonObject?.get("edges")?.jsonArray ?: emptyList()
+        }.mapNotNull { edge ->
+            val rec = (edge as? JsonObject)
+                ?.get("node")?.let { it as? JsonObject }
+                ?.get("mediaRecommendation")?.let { it as? JsonObject }
+                ?: return@mapNotNull null
+            val siteUrl = rec["siteUrl"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+            val coverUrl = rec["coverImage"]?.let { it as? JsonObject }
+                ?.get("large")?.jsonPrimitive?.contentOrNull
             val recTitle = getTitle(rec)
             logcat { "ANILIST > RECOMMENDATION: $recTitle" }
             SManga(
                 title = recTitle,
-                thumbnail_url = rec["coverImage"]!!.jsonObject["large"]!!.jsonPrimitive.content,
+                thumbnail_url = coverUrl,
                 initialized = true,
-                url = rec["siteUrl"]!!.jsonPrimitive.content,
+                url = siteUrl,
             )
         }
     }
@@ -184,13 +192,14 @@ class AniListPagingSource(manga: Manga) : TrackerRecommendationPagingSource(
             query = query,
             variables = variables,
             filter = {
-                filter {
+                val matched = filter {
                     val jsonObject = it.jsonObject
                     languageContains(jsonObject, "romaji", search) ||
                         languageContains(jsonObject, "english", search) ||
                         languageContains(jsonObject, "native", search) ||
                         countOccurrence(jsonObject["synonyms"]!!.jsonArray, search) > 0
                 }
+                matched.ifEmpty { take(1) }
             },
         )
     }

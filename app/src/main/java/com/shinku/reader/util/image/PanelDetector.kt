@@ -45,6 +45,7 @@ class PanelDetector {
 
     companion object {
         private const val WHITE_COLOR: Int = 0xFFFFFFFF.toInt()
+        private const val BLACK_COLOR: Int = 0xFF000000.toInt()
         private const val COLOR_TOLERANCE = 35
         private const val MAX_DEPTH = 12
 
@@ -64,10 +65,10 @@ class PanelDetector {
                 width = width,
                 height = height,
                 bgColor = bgColor,
-                minHorizontalGutter = maxOf(8, (height * 0.008f).toInt()),
-                minVerticalGutter = maxOf(8, (width * 0.008f).toInt()),
-                minPanelWidth = width * 0.22f,
-                minPanelHeight = height * 0.18f,
+                minHorizontalGutter = maxOf(6, (height * 0.006f).toInt()),
+                minVerticalGutter = maxOf(6, (width * 0.006f).toInt()),
+                minPanelWidth = width * 0.16f,
+                minPanelHeight = height * 0.12f,
             )
 
             val content = findContentBounds(ctx, 0, 0, width, height)
@@ -88,7 +89,7 @@ class PanelDetector {
                 depth = 0,
             )
 
-            if (panels.size > 8) {
+            if (panels.size > 12) {
                 return listOf(content)
             }
 
@@ -96,19 +97,90 @@ class PanelDetector {
         }
 
         private fun findBackgroundColor(pixels: IntArray, width: Int, height: Int): Int {
-            val midX = width / 2
-            val midY = height / 2
-            val samples = listOf(
-                pixels[0],
-                pixels[width - 1],
-                pixels[(height - 1) * width],
-                pixels[(height - 1) * width + (width - 1)],
-                pixels[midX],
-                pixels[(height - 1) * width + midX],
-                pixels[midY * width],
-                pixels[midY * width + (width - 1)],
-            )
-            return samples.groupBy { it }.maxByOrNull { it.value.size }?.key ?: WHITE_COLOR
+            val samples = mutableListOf<Int>()
+            // 4 corners
+            samples.add(pixels[0])
+            samples.add(pixels[width - 1])
+            samples.add(pixels[(height - 1) * width])
+            samples.add(pixels[(height - 1) * width + (width - 1)])
+
+            // Evenly spaced points along top & bottom edges
+            val xStep = maxOf(1, width / 24)
+            for (x in xStep until (width - 1) step xStep) {
+                samples.add(pixels[x])
+                samples.add(pixels[(height - 1) * width + x])
+            }
+
+            // Evenly spaced points along left & right edges
+            val yStep = maxOf(1, height / 24)
+            for (y in yStep until (height - 1) step yStep) {
+                samples.add(pixels[y * width])
+                samples.add(pixels[y * width + (width - 1)])
+            }
+
+            val nearWhite = samples.count { isColorMatch(it, WHITE_COLOR) }
+            if (nearWhite * 2 >= samples.size) return WHITE_COLOR
+
+            val nearBlack = samples.count { isColorMatch(it, BLACK_COLOR) }
+            if (nearBlack * 2 >= samples.size) return BLACK_COLOR
+
+            // Check if any single sample has >= 50% of samples matching it (e.g. cream/off-white paper scans)
+            // Only accept bright paper or dark flashback tones; mid-gray screentone edges are not gutters.
+            val threshold = (samples.size + 1) / 2
+            for (candidate in samples.distinct()) {
+                if (isPaperOrDarkBackground(candidate) &&
+                    samples.count { isColorMatch(it, candidate) } >= threshold
+                ) {
+                    return candidate
+                }
+            }
+
+            // Full-bleed page fallback: probe every 4th interior row for clean near-white vs near-black gutters
+            val maxNoise = maxOf(3, width / 100)
+            var whiteGutterRows = 0
+            var blackGutterRows = 0
+            for (y in 0 until height step 4) {
+                val rowOffset = y * width
+                if (isCleanColorRow(pixels, rowOffset, width, WHITE_COLOR, maxNoise)) {
+                    whiteGutterRows++
+                } else if (isCleanColorRow(pixels, rowOffset, width, BLACK_COLOR, maxNoise)) {
+                    blackGutterRows++
+                }
+            }
+
+            return if (blackGutterRows >= 4 && whiteGutterRows < 4) {
+                BLACK_COLOR
+            } else {
+                WHITE_COLOR
+            }
+        }
+
+        private fun isPaperOrDarkBackground(color: Int): Boolean {
+            val r = (color ushr 16) and 0xFF
+            val g = (color ushr 8) and 0xFF
+            val b = color and 0xFF
+            return (r >= 200 && g >= 200 && b >= 200) || (r <= 50 && g <= 50 && b <= 50)
+        }
+
+        private fun isCleanColorRow(
+            pixels: IntArray,
+            rowOffset: Int,
+            width: Int,
+            targetColor: Int,
+            maxNoise: Int,
+        ): Boolean {
+            var consecutiveNonMatch = 0
+            var totalNonMatch = 0
+            for (x in 0 until width) {
+                if (!isColorMatch(pixels[rowOffset + x], targetColor)) {
+                    consecutiveNonMatch++
+                    totalNonMatch++
+                    if (consecutiveNonMatch >= 2 || totalNonMatch > maxNoise) return false
+                } else {
+                    consecutiveNonMatch = 0
+                }
+            }
+            return true
         }
 
         private fun findContentBounds(

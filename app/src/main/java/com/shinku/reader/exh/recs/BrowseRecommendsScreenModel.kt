@@ -33,7 +33,7 @@ class BrowseRecommendsScreenModel(
         return when (args) {
             is BrowseRecommendsScreen.Args.MergedSourceMangas -> StaticResultPagingSource(args.results)
             is BrowseRecommendsScreen.Args.SingleSourceManga -> {
-                val catalogue = source as? CatalogueSource ?: return null
+                val catalogue = source as? CatalogueSource
                 val manga = getManga.await(args.mangaId) ?: return null
                 RecommendationPagingSource.createSources(manga, catalogue).firstOrNull {
                     it::class.qualifiedName == args.recommendationSourceName

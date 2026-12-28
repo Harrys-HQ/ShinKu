@@ -29,6 +29,7 @@ sealed interface StatsData {
     // SY -->
     data class Streaks(
         val currentStreak: Int,
+        val longestStreak: Int = currentStreak,
     ) : StatsData
 
     data class Genres(

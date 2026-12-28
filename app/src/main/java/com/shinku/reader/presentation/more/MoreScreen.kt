@@ -46,6 +46,7 @@ fun MoreScreen(
     readDuration: Long,
     readStreak: Int,
     levelInfo: com.shinku.reader.domain.history.model.SanctuaryLevelInfo? = null,
+    onDailyCheckIn: () -> Unit = {},
     // SY <--
     onClickDownloadQueue: () -> Unit,
     onClickDataAndStorage: () -> Unit,
@@ -90,6 +91,7 @@ fun MoreScreen(
                     readDuration = readDuration,
                     readStreak = readStreak,
                     levelInfoOverride = levelInfo,
+                    onDailyCheckIn = onDailyCheckIn,
                     onClick = onClickStats,
                 )
             }

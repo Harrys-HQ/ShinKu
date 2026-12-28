@@ -76,6 +76,8 @@ class MyAnimeListPagingSource(manga: Manga) : TrackerRecommendationPagingSource(
             client.newCall(GET(url)).awaitSuccess()
                 .parseAs<JsonObject>()
         }
-        return getRecsById(data["data"]!!.jsonArray.first().jsonObject["mal_id"]!!.jsonPrimitive.content)
+        val malId = data["data"]?.jsonArray?.firstOrNull()?.jsonObject?.get("mal_id")?.jsonPrimitive?.contentOrNull
+            ?: return emptyList()
+        return getRecsById(malId)
     }
 }
