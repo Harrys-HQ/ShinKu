@@ -1,10 +1,29 @@
 # ShinKu project memory
 
-Last updated: 2026-12-29. Latest stable release: `2.8.15` (`167`). Latest preview release: `2.8.13-preview.1` (`164`). Baseline review commit: `19121ebce1`.
+Last updated: 2026-12-29. Latest stable release: `2.8.15` (`167`). Latest preview release: `2.8.16-preview.1` (`168`). Baseline review commit: `19121ebce1`.
 
 ## Owner standing preference — Detailed memory & review summaries
 
 - Always record detailed output of **changes made, approach/rationale, verification results, and overall outcome** in `PROJECT_MEMORY.md` (and in session summaries) so the owner can review alignment and confirm everything is on the right track before release.
+
+## Preview 2.8.16-preview.1 published — December 29
+
+- Published [ShinKu 2.8.16-preview.1](https://github.com/Harrys-HQ/ShinKu/releases/tag/v2.8.16-preview.1) (`versionCode = 168`) as a GitHub pre-release from `6f88c5ab4f` on `origin/main` with all five `devRelease` APKs uploaded and verified (`arm64-v8a`, `armeabi-v7a`, `universal`, `x86`, `x86_64`); stable `docs/version.json` remains `2.8.15` (`167`).
+
+### Changes & Approach
+- **`#106` — Split Panels false split on Page 5 (`PanelDetector.kt`)**:
+  - **Root cause**: On *Isekai Yakkyoku* Ch. 72 Page 5 (`1080×975`), the bottom 3-panel strip has `5px` (`x = 349..353`) and `4px` (`x = 691..694`) white vertical gutters, which fell below `minVerticalGutter = maxOf(6, (width * 0.006f).toInt())` (`6px`). Falling through to `findBridgedVerticalGutter`, the open-bottom `"WHAT   BUT..."` speech bubble (cut off mid-panel by the source) was mistaken for a bridged vertical gutter and split the rightmost panel in half. (Image 4 in `#106` is Page 6, a separate `1080×689` source-sliced image that single-page panel splitting cannot merge with Page 5.)
+  - **Fix**: Lowered `minVerticalGutter` to `maxOf(3, (width * 0.003f).toInt())`, bounded `findBridgedVerticalGutter` candidate widths (`maxOf(6, (ctx.width * 0.006f).toInt())..maxOf(40, (ctx.width * 0.08f).toInt())`), and added `bridgedGutterEdgeFlags` + `hasUnbrokenHorizontalBorder` to reject bridged-gutter candidates open on only one edge when the opposite edge has an unbroken horizontal border (`>= 90%` non-background). Added two regression tests in `PanelDetectorTest.kt`.
+
+### Verification Results
+- `.\gradlew.bat :app:testDevDebugUnitTest --tests "com.shinku.reader.util.image.PanelDetectorTest" --tests "com.shinku.reader.ui.reader.SplitPanelsLogicTest" --no-daemon --console=plain`: **PASSED** (`PanelDetectorTest` 12/12 + `SplitPanelsLogicTest`).
+- Cropped real `#104`/`#106` Page 5 (`1080×975`) pixel check via `PanelDetector.Companion.detectFromPixels$ShinKu_devDebug`: **PASSED** (4 intact panels, no speech-bubble split).
+- `.\gradlew.bat compileDevReleaseKotlin --console=plain`: **PASSED**.
+- `.\gradlew.bat assembleDevRelease --build-cache --parallel --quiet --console=plain`: **PASSED** on `2.8.16-preview.1` (`versionCode = 168`), producing all 5 APKs uploaded and verified on `v2.8.16-preview.1`.
+
+### Overall Outcome
+- **Commented on `#106` (kept open)** with the `v2.8.16-preview.1` link for reporter verification before promoting to stable `2.8.16`.
+- **Remaining open**: `#106`, `#88`, `#72`, `#61`.
 
 ## Stable 2.8.15 published — December 29
 
