@@ -172,7 +172,7 @@ class MangaScreen(
                 .onEach { event ->
                     when (event) {
                         is MangaScreenModel.Event.SearchSimilarVibes -> {
-                            navigator.push(GlobalSearchScreen(event.titles.joinToString(" ")))
+                            navigator.push(GlobalSearchScreen(event.titles.firstOrNull().orEmpty()))
                         }
                         is MangaScreenModel.Event.JumpToChapter -> {
                             openChapter(context, event.chapter)

@@ -54,28 +54,28 @@ class StreakReminderJob(
         return try {
             val todayKey = GetReadingStats.todayDateKey()
             val lastReminderDate = shinkuPreferences.lastStreakReminderDate().get()
-            val stats = getReadingStats.await(
+            val summary = getReadingStats.getStreakSummary(
                 dailyCheckInDate = shinkuPreferences.lastDailyCheckInDate().get(),
                 dailyCheckInDates = shinkuPreferences.dailyCheckInDates().get(),
             )
 
-            if (!shouldNotifyForStreak(stats.currentStreak, stats.levelInfo.streakStatus, lastReminderDate, todayKey)) {
+            if (!shouldNotifyForStreak(summary.currentStreak, summary.streakStatus, lastReminderDate, todayKey)) {
                 return Result.success()
             }
 
-            val title = if (stats.levelInfo.streakStatus == StreakStatus.SHIELD_ACTIVE) {
-                "Last chance to save your ${stats.currentStreak}-day streak"
+            val title = if (summary.streakStatus == StreakStatus.SHIELD_ACTIVE) {
+                "Last chance to save your ${summary.currentStreak}-day streak"
             } else {
-                "Keep your ${stats.currentStreak}-day reading streak alive"
+                "Keep your ${summary.currentStreak}-day reading streak alive"
             }
             val body = when {
-                stats.levelInfo.streakStatus == StreakStatus.SHIELD_ACTIVE ->
+                summary.streakStatus == StreakStatus.SHIELD_ACTIVE ->
                     "A streak shield is bridging yesterday. Read a chapter or check in before midnight."
-                stats.levelInfo.streakShields == 0 ->
+                summary.availableShields == 0 ->
                     "Read a chapter or check in before midnight so you don't lose your streak."
                 else -> {
-                    val shieldWord = if (stats.levelInfo.streakShields == 1) "shield" else "shields"
-                    "Read a chapter or check in before midnight (${stats.levelInfo.streakShields} $shieldWord ready)."
+                    val shieldWord = if (summary.availableShields == 1) "shield" else "shields"
+                    "Read a chapter or check in before midnight (${summary.availableShields} $shieldWord ready)."
                 }
             }
 

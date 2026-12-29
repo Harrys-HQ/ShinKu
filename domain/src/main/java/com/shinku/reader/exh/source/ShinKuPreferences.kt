@@ -85,6 +85,10 @@ class ShinKuPreferences(
 
     fun lastStreakReminderDate() = preferenceStore.getString("pref_sanctuary_last_streak_reminder_date", "")
 
+    fun lastSeenLevel() = preferenceStore.getInt("pref_sanctuary_last_seen_level", 0)
+
+    fun seenBadgeIds() = preferenceStore.getStringSet("pref_sanctuary_seen_badge_ids", emptySet())
+
     fun feedSourceFilter() = preferenceStore.getString("pref_feed_source_filter", "all")
 
     fun feedLanguageFilter() = preferenceStore.getString(

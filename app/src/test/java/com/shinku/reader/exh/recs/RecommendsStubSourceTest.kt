@@ -51,33 +51,41 @@ class RecommendsStubSourceTest {
     }
 
     @Test
-    fun `buildSameSourceFallbackQuery prefers author then non-generic genre then generic genre`() {
-        val withAuthor = Manga.create().copy(
-            ogTitle = "Series A",
-            ogAuthor = "  Takayama Liz  ",
-            ogGenre = listOf("Fantasy", "Medical"),
+    fun `buildSameSourceFallbackQueries prefers non-generic genres then split authors then generic genre`() {
+        val multiAuthor = Manga.create().copy(
+            ogTitle = "Alya Sometimes Hides Her Feelings in Russian",
+            ogAuthor = "Sansan Sun, Tenamachi Saho",
+            ogGenre = listOf("Shounen", "Romance", "Comedy"),
         )
-        assertEquals("Takayama Liz", MangaScreenModel.buildSameSourceFallbackQuery(withAuthor))
+        assertEquals(
+            listOf("Shounen", "Romance", "Sansan Sun", "Tenamachi Saho"),
+            MangaScreenModel.buildSameSourceFallbackQueries(multiAuthor),
+        )
+        assertEquals("Shounen", MangaScreenModel.buildSameSourceFallbackQuery(multiAuthor))
 
         val withGenericFirst = Manga.create().copy(
             ogTitle = "Series B",
             ogAuthor = " ",
             ogGenre = listOf("Manga", "Manhwa", "Action", "Adventure"),
         )
-        assertEquals("Action", MangaScreenModel.buildSameSourceFallbackQuery(withGenericFirst))
+        assertEquals(
+            listOf("Action", "Adventure"),
+            MangaScreenModel.buildSameSourceFallbackQueries(withGenericFirst),
+        )
 
         val onlyGeneric = Manga.create().copy(
             ogTitle = "Series C",
             ogAuthor = null,
             ogGenre = listOf("Webtoon"),
         )
-        assertEquals("Webtoon", MangaScreenModel.buildSameSourceFallbackQuery(onlyGeneric))
+        assertEquals(listOf("Webtoon"), MangaScreenModel.buildSameSourceFallbackQueries(onlyGeneric))
 
         val empty = Manga.create().copy(
             ogTitle = "Series D",
             ogAuthor = null,
             ogGenre = emptyList(),
         )
+        assertTrue(MangaScreenModel.buildSameSourceFallbackQueries(empty).isEmpty())
         assertNull(MangaScreenModel.buildSameSourceFallbackQuery(empty))
     }
 

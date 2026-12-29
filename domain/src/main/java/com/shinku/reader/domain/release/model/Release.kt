@@ -16,18 +16,20 @@ data class Release(
      * Get download link of latest release from the assets.
      * @return download link of latest release.
      */
-    fun getDownloadLink(): String {
-        val apkVariant = when (Build.SUPPORTED_ABIS[0]) {
-            "arm64-v8a" -> "-arm64-v8a"
-            "armeabi-v7a" -> "-armeabi-v7a"
-            "x86" -> "-x86"
-            "x86_64" -> "-x86_64"
-            else -> ""
+    fun getDownloadLink(): String = getDownloadLink(Build.SUPPORTED_ABIS)
+
+    fun getDownloadLink(supportedAbis: Array<String>): String {
+        val apkAssets = assets.filter { it.endsWith(".apk", ignoreCase = true) }.ifEmpty { assets }
+        if (apkAssets.isEmpty()) return releaseLink
+
+        for (abi in supportedAbis) {
+            val matched = apkAssets.find {
+                it.contains("-$abi-", ignoreCase = true) || it.endsWith("-$abi.apk", ignoreCase = true)
+            }
+            if (matched != null) return matched
         }
 
-        // SY -->
-        return assets.find { it.contains("ShinKu$apkVariant-") } ?: assets[0]
-        // SY <--
+        return apkAssets.find { it.contains("universal", ignoreCase = true) } ?: apkAssets.first()
     }
 
     /**

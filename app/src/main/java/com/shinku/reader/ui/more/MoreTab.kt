@@ -82,10 +82,6 @@ data object MoreTab : Tab {
         val readStreak by screenModel.readStreak.collectAsState()
         val levelInfo by screenModel.levelInfo.collectAsState()
 
-        LaunchedEffect(Unit) {
-            screenModel.refreshStats()
-        }
-
         val lifecycleOwner = LocalLifecycleOwner.current
         DisposableEffect(lifecycleOwner) {
             val observer = LifecycleEventObserver { _, event ->
@@ -167,9 +163,6 @@ private class MoreScreenModel(
     val downloadQueueState: StateFlow<DownloadQueueState> = _downloadQueueState.asStateFlow()
 
     init {
-        // SY -->
-        refreshStats()
-        // SY <--
         // Handle running/paused status change and queue progress updating
         screenModelScope.launchIO {
             combine(

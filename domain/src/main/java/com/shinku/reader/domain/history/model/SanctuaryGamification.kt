@@ -21,6 +21,16 @@ data class DailyQuest(
         get() = if (target > 0) (current.toFloat() / target.toFloat()).coerceIn(0f, 1f) else 0f
 }
 
+data class XpBreakdown(
+    val chaptersXp: Long = 0L,
+    val hoursXp: Long = 0L,
+    val streakXp: Long = 0L,
+    val completedXp: Long = 0L,
+    val badgeXp: Long = 0L,
+    val checkInXp: Long = 0L,
+    val dailyQuestXp: Long = 0L,
+)
+
 data class SanctuaryLevelInfo(
     val totalXp: Long,
     val level: Int,
@@ -33,9 +43,33 @@ data class SanctuaryLevelInfo(
     val dailyQuests: List<DailyQuest>,
     val streakStatus: StreakStatus = StreakStatus.INACTIVE,
     val dailyCheckInDone: Boolean = false,
+    val xpBreakdown: XpBreakdown = XpBreakdown(),
+    val bonusShields: Int = 0,
 )
 
 object SanctuaryXpEngine {
+
+    private val RANK_TIERS = listOf(
+        1 to "Sanctuary Initiate",
+        2 to "Apprentice",
+        3 to "Page Turner",
+        7 to "Avid Reader",
+        12 to "Manga Scholar",
+        18 to "Grand Chronicler",
+        25 to "Sanctuary Master",
+        35 to "Sanctuary Grandmaster",
+        50 to "Mythic Sovereign",
+    )
+
+    fun calculateAvailableShields(
+        currentStreak: Int,
+        questShields: Int,
+        bonusShields: Int = 0,
+        shieldProtectedDays: Int = 0,
+    ): Int = (1 + (currentStreak / 7) + questShields + bonusShields - shieldProtectedDays).coerceIn(0, 5)
+
+    fun nextRankMilestone(level: Int): Pair<Int, String>? =
+        RANK_TIERS.firstOrNull { (threshold, _) -> threshold > level }
 
     fun calculate(
         chaptersRead: Int,
@@ -48,6 +82,9 @@ object SanctuaryXpEngine {
         shieldProtectedDays: Int = 0,
         dailyCheckInDone: Boolean = false,
         streakStatus: StreakStatus = StreakStatus.INACTIVE,
+        longestStreak: Int = currentStreak,
+        totalCheckInDays: Int = if (dailyCheckInDone) 1 else 0,
+        bonusShields: Int = 0,
     ): SanctuaryLevelInfo {
         val hoursRead = totalDurationMs / (1000L * 60L * 60L)
         val badgeXp = earnedBadges.sumOf { badge ->
@@ -90,16 +127,28 @@ object SanctuaryXpEngine {
             ),
         )
 
-        val questBonusXp = dailyQuests.filter { it.isCompleted }.sumOf { it.xpReward.toLong() }
+        val chaptersXp = chaptersRead.toLong() * 25L
+        val hoursXp = hoursRead * 40L
+        val streakXp = maxOf(currentStreak, longestStreak).toLong() * 60L
+        val completedXp = completedMangaCount.toLong() * 120L
+        val checkInXp = maxOf(totalCheckInDays, if (dailyCheckInDone) 1 else 0).toLong() * 50L
+        val dailyQuestXp = dailyQuests
+            .filter { it.isCompleted && it.id != "daily_checkin" }
+            .sumOf { it.xpReward.toLong() }
 
-        val totalXp = (chaptersRead.toLong() * 25L) +
-            (hoursRead * 40L) +
-            (currentStreak.toLong() * 60L) +
-            (completedMangaCount.toLong() * 120L) +
-            badgeXp +
-            questBonusXp
+        val breakdown = XpBreakdown(
+            chaptersXp = chaptersXp,
+            hoursXp = hoursXp,
+            streakXp = streakXp,
+            completedXp = completedXp,
+            badgeXp = badgeXp,
+            checkInXp = checkInXp,
+            dailyQuestXp = dailyQuestXp,
+        )
 
-        // Progressive RPG Level Curve: Level N requires 300 * N XP for the next level
+        val totalXp = chaptersXp + hoursXp + streakXp + completedXp + badgeXp + checkInXp + dailyQuestXp
+
+        // Progressive RPG Level Curve: Level N requires 300 + (N - 1) * 150 XP for the next level
         var level = 1
         var remainingXp = totalXp
         var xpForNext = 300L
@@ -115,22 +164,16 @@ object SanctuaryXpEngine {
             0f
         }
 
-        val rankTitle = when {
-            level >= 50 -> "Mythic Sovereign"
-            level >= 35 -> "Sanctuary Grandmaster"
-            level >= 25 -> "Sanctuary Master"
-            level >= 18 -> "Grand Chronicler"
-            level >= 12 -> "Manga Scholar"
-            level >= 7 -> "Avid Reader"
-            level >= 3 -> "Page Turner"
-            level >= 2 -> "Apprentice"
-            else -> "Sanctuary Initiate"
-        }
+        val rankTitle = RANK_TIERS.lastOrNull { (threshold, _) -> level >= threshold }?.second
+            ?: "Sanctuary Initiate"
 
-        // Earn 1 Streak Shield for every 7 days of streak (plus 1 base shield), plus +1 per non-chapter daily quest
         val questShields = dailyQuests.count { it.isCompleted && it.grantsShield }
-        val earnedShields = 1 + (currentStreak / 7) + questShields
-        val availableShields = (earnedShields - shieldProtectedDays).coerceIn(0, 5)
+        val availableShields = calculateAvailableShields(
+            currentStreak = currentStreak,
+            questShields = questShields,
+            bonusShields = bonusShields,
+            shieldProtectedDays = shieldProtectedDays,
+        )
 
         return SanctuaryLevelInfo(
             totalXp = totalXp,
@@ -144,6 +187,8 @@ object SanctuaryXpEngine {
             dailyQuests = dailyQuests,
             streakStatus = streakStatus,
             dailyCheckInDone = dailyCheckInDone,
+            xpBreakdown = breakdown,
+            bonusShields = bonusShields,
         )
     }
 }

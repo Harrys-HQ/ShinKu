@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -45,6 +46,7 @@ import com.shinku.reader.presentation.core.theme.sanctuaryShadow
 import com.shinku.reader.presentation.more.components.SanctuaryAvatarBox
 import com.shinku.reader.presentation.more.components.ShieldBreakdownDialog
 import com.shinku.reader.presentation.more.components.StreakStatusBanner
+import com.shinku.reader.presentation.more.components.XpBreakdownDialog
 import com.shinku.reader.presentation.more.stats.data.StatsData
 import java.text.NumberFormat
 import java.util.Locale
@@ -65,12 +67,21 @@ internal fun SanctuaryStatsHeroCard(
         nickname.ifBlank { "Sanctuary Chronicles" }
     }
     var showShieldDialog by remember { mutableStateOf(false) }
+    var showXpDialog by remember { mutableStateOf(false) }
 
     if (showShieldDialog) {
         ShieldBreakdownDialog(
             currentStreak = streaks.currentStreak,
             levelInfo = levelInfo,
             onDismiss = { showShieldDialog = false },
+        )
+    }
+
+    if (showXpDialog) {
+        XpBreakdownDialog(
+            levelInfo = levelInfo,
+            activeTitle = activeTitle,
+            onDismiss = { showXpDialog = false },
         )
     }
 
@@ -143,49 +154,62 @@ internal fun SanctuaryStatsHeroCard(
 
                     Spacer(modifier = Modifier.width(8.dp))
 
-                    Surface(
+                    Box(
                         modifier = Modifier
+                            .heightIn(min = 44.dp)
                             .clip(SanctuaryShapes.pill)
                             .clickable { showShieldDialog = true },
-                        shape = SanctuaryShapes.pill,
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
-                        border = BorderStroke(
-                            1.dp,
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
-                        ),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        Surface(
+                            shape = SanctuaryShapes.pill,
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
+                            border = BorderStroke(
+                                1.dp,
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
+                            ),
                         ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Shield,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(14.dp),
-                            )
-                            Text(
-                                text = "${levelInfo.streakShields}",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = FontWeight.Bold,
-                                ),
-                                color = MaterialTheme.colorScheme.primary,
-                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Shield,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(14.dp),
+                                )
+                                Text(
+                                    text = "${levelInfo.streakShields}",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = FontWeight.Bold,
+                                    ),
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            }
                         }
                     }
                 }
 
                 Spacer(modifier = Modifier.height(14.dp))
 
-                // Clean Single-Line XP & Streak Row
-                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    androidx.compose.foundation.layout.FlowRow(
+                // Clean Single-Line XP & Streak Row (tap to inspect XP breakdown)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(SanctuaryShapes.medium)
+                        .clickable { showXpDialog = true }
+                        .padding(vertical = 2.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Row(
+                            modifier = Modifier.weight(1f),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
@@ -205,14 +229,17 @@ internal fun SanctuaryStatsHeroCard(
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.primary,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
+                        Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = "${numFormat.format(levelInfo.currentLevelXp)} / ${numFormat.format(levelInfo.nextLevelXp)} XP",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary,
-                            maxLines = 3,
+                            maxLines = 1,
                         )
                     }
                     SanctuaryProgressBar(

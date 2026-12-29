@@ -54,6 +54,8 @@ class UiPreferences(
 
     fun recommendsInOverflow() = preferenceStore.getBoolean("recommends_in_overflow", false)
 
+    fun showInlineSuggestions() = preferenceStore.getBoolean("show_inline_suggestions", true)
+
     fun mergeInOverflow() = preferenceStore.getBoolean("merge_in_overflow", true)
 
     fun previewsRowCount() = preferenceStore.getInt("pref_previews_row_count", 4)

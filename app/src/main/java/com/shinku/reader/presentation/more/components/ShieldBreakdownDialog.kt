@@ -79,6 +79,14 @@ fun ShieldBreakdownDialog(
                             subtitle = "Next milestone in ${daysToNextMilestone}d",
                             value = "+$milestoneCount",
                         )
+                        if (levelInfo.bonusShields > 0) {
+                            BreakdownRow(
+                                label = "Carried-over quest shields",
+                                subtitle = "Earned from recent check-ins & 15m focus",
+                                value = "+${levelInfo.bonusShields}",
+                                highlighted = true,
+                            )
+                        }
                         shieldQuests.forEach { quest ->
                             BreakdownRow(
                                 label = quest.title,

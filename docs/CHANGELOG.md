@@ -1,5 +1,12 @@
 # ShinKu Changelog
 
+## 2.8.15 (2026-12-29)
+
+- **Inline Suggestions & Find Similar Vibes Fix (#105).** Decoupled Inline Suggestions from the legacy **Recommendations in overflow** setting with a dedicated **Inline suggestions** toggle (enabled by default), prioritized lightweight same-source genre/split-author discovery for 1-tap browsing, and resolved **Find Similar Vibes** against the current source first instead of launching a 44-source global search.
+- **In-App Updater ABI & Version Fix.** Fixed release asset matching for `devRelease` APK filenames across `arm64-v8a`, `armeabi-v7a`, `x86`, and `x86_64` with a `universal` APK fallback, and fixed semver and preview-to-stable version comparison.
+- **Stats & Gamification Reliability + UI/UX.** Prevented XP/level drops and streak-badge re-locking when streaks reset, carried over quest-earned streak shields into streak bridging, fixed genre double-counting and velocity badge thresholds, moved Evening Streak Reminder to a lightweight streak query, made Check-In update smoothly in place, and added an **XP Breakdown** dialog, interactive consistency heatmap with day inspection, 44dp shield hit targets, Level-Up banner, and `NEW` badge indicators.
+- **Upstream Tracker Reading Dates.** Automatically set missing finish dates when marking a tracker Completed and missing start dates when manually advancing from chapter 0 without overwriting existing dates.
+
 ## 2.8.14 (2026-12-29)
 
 - **Split Panels Cropping Fix (#104).** Improved background and gutter detection for full-bleed screentone and dark flashback pages, and aligned minimum panel height and width thresholds so shorter multi-panel strips split cleanly without bleeding into adjacent panels.

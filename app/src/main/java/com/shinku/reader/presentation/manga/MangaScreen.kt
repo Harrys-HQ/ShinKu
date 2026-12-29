@@ -498,9 +498,8 @@ private fun MangaScreenSmallImpl(
                 }
 
                 item(key = MangaScreenItem.INFO_BUTTONS) {
-                    val showInlineSuggestions = !state.showRecommendationsInOverflow
                     MangaInfoButtons(
-                        showRecommendsButton = !state.showRecommendationsInOverflow && !showInlineSuggestions,
+                        showRecommendsButton = !state.showRecommendationsInOverflow && !state.showInlineSuggestions,
                         showMergeWithAnotherButton = state.showMergeWithAnother,
                         showVibeButton = state.showVibeButton,
                         onRecommendClicked = onRecommendClicked,
@@ -509,12 +508,12 @@ private fun MangaScreenSmallImpl(
                     )
                 }
 
-                if (!state.showRecommendationsInOverflow) {
+                if (state.showInlineSuggestions) {
                     item(key = MangaScreenItem.SUGGESTIONS) {
                         MangaSuggestionsSection(
                             suggestions = state.suggestions,
                             isLoading = state.isLoadingSuggestions,
-                            showSeeAllButton = true,
+                            showSeeAllButton = !state.showRecommendationsInOverflow,
                             onSuggestionClick = onSuggestionClicked,
                             onSeeAllClick = onRecommendClicked,
                         )
@@ -536,7 +535,13 @@ private fun MangaScreenSmallImpl(
                     item(key = MangaScreenItem.SIMILAR_VIBES) {
                         SimilarVibesSection(
                             mangaList = state.similarVibes,
-                            onClick = { onSearch(it.title, true) },
+                            onClick = {
+                                if (it.source != -1L && it.id > 0L) {
+                                    onSuggestionClicked(it)
+                                } else {
+                                    onSearch(it.title, true)
+                                }
+                            },
                         )
                     }
                 }

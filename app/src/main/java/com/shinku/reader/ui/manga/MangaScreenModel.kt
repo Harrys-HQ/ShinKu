@@ -275,16 +275,59 @@ class MangaScreenModel(
                 geminiVibeSearch.getSimilarManga(manga.title, manga.description.orEmpty(), apiKey, model) { destination, prompt ->
                     remoteAiConsent.authorize(destination, prompt, MR.strings.remote_ai_metadata_title)
                 }
-            } finally {
+            } catch (e: CancellationException) {
                 dismissDialog()
+                throw e
+            } catch (_: Exception) {
+                emptyList()
             }
-            if (titles.isNotEmpty()) {
-                events.emit(Event.SearchSimilarVibes(titles))
-            } else {
+
+            if (titles.isEmpty()) {
+                dismissDialog()
                 withContext(Dispatchers.Main) {
                     context.toast("No similar vibes found")
                 }
+                return@launch
             }
+
+            val catalogueSource = source as? CatalogueSource
+            if (catalogueSource != null && !catalogueSource.isLocalOrStub()) {
+                val matched = try {
+                    withIOContext {
+                        val dispatcher = Dispatchers.IO.limitedParallelism(3)
+                        titles.take(5).map { title ->
+                            async(dispatcher) {
+                                try {
+                                    val page = withTimeoutOrNull(4_000L) {
+                                        catalogueSource.getSearchManga(1, title, catalogueSource.getFilterList())
+                                    }
+                                    page?.mangas?.firstOrNull()?.let { sManga ->
+                                        networkToLocalManga(sManga.toDomainManga(catalogueSource.id))
+                                    }
+                                } catch (e: CancellationException) {
+                                    throw e
+                                } catch (_: Exception) {
+                                    null
+                                }
+                            }
+                        }.awaitAll().filterNotNull()
+                    }
+                } finally {
+                    dismissDialog()
+                }
+                val deduped = deduplicateInlineSuggestions(manga.ogTitle, matched)
+                if (deduped.isNotEmpty()) {
+                    updateSuccessState { it.copy(similarVibes = deduped) }
+                    withContext(Dispatchers.Main) {
+                        context.toast("Found ${deduped.size} similar titles in ${catalogueSource.name}")
+                    }
+                    return@launch
+                }
+            } else {
+                dismissDialog()
+            }
+
+            events.emit(Event.SearchSimilarVibes(titles))
         }
     }
 
@@ -527,6 +570,7 @@ class MangaScreenModel(
                     isRefreshingData = needRefreshInfo || needRefreshChapter,
                     dialog = null,
                     // SY -->
+                    showInlineSuggestions = uiPreferences.showInlineSuggestions().get(),
                     showRecommendationsInOverflow = uiPreferences.recommendsInOverflow().get(),
                     showMergeInOverflow = uiPreferences.mergeInOverflow().get(),
                     showMergeWithAnother = smartSearched,
@@ -552,7 +596,10 @@ class MangaScreenModel(
             observeTrackers()
 
             // Load inline recommendations in background without blocking initial screen render
-            loadInlineSuggestions(manga, sourceManager.getOrStub(manga.source))
+            val showInline = uiPreferences.showInlineSuggestions().get()
+            if (showInline) {
+                loadInlineSuggestions(manga, sourceManager.getOrStub(manga.source))
+            }
 
             // Fetch info-chapters when needed
             if (screenModelScope.isActive) {
@@ -561,6 +608,13 @@ class MangaScreenModel(
                     async { if (needRefreshChapter) fetchChaptersFromSource() },
                 )
                 fetchFromSourceTasks.awaitAll()
+            }
+
+            if (needRefreshInfo && showInline) {
+                val current = successState
+                if (current != null && current.suggestions.isEmpty() && !current.isLoadingSuggestions) {
+                    loadInlineSuggestions(current.manga, current.source)
+                }
             }
 
             // Initial loading finished
@@ -574,55 +628,73 @@ class MangaScreenModel(
             val candidates = mutableListOf<Manga>()
             try {
                 val catalogueSource = source as? CatalogueSource
+                val isRealCatalogueSource = catalogueSource != null && !catalogueSource.isLocalOrStub()
                 val allSources = RecommendationPagingSource.createSources(manga, catalogueSource)
-                val primarySources = buildList {
-                    allSources.filter { it.associatedSourceId != null }.forEach { add(it) }
+                val nativeSources = allSources.filter { it.associatedSourceId != null }
+                val trackerSources = buildList {
                     allSources.firstOrNull { it is AniListPagingSource }?.let { add(it) }
                     allSources.firstOrNull { it is MyAnimeListPagingSource }?.let { add(it) }
-                    allSources.forEach { if (it !in this) add(it) }
+                    allSources.filter { it.associatedSourceId == null && it !in this }.forEach { add(it) }
                 }.distinct().take(3)
 
-                val limitedDispatcher = Dispatchers.IO.limitedParallelism(3)
-                val perSourceResults = primarySources.map { recSource ->
-                    async(limitedDispatcher) {
-                        try {
-                            val page = withTimeoutOrNull(8_000L) {
-                                recSource.requestNextPage(1)
-                            } ?: return@async emptyList()
-                            val recSourceId = recSource.associatedSourceId
-                            page.mangas.map { sManga ->
-                                if (recSourceId != null) {
-                                    networkToLocalManga(sManga.toDomainManga(recSourceId))
-                                } else {
-                                    sManga.toDomainManga(-1L)
+                suspend fun queryRecSources(sources: List<RecommendationPagingSource>) {
+                    if (sources.isEmpty()) return
+                    val limitedDispatcher = Dispatchers.IO.limitedParallelism(3)
+                    val perSourceResults = sources.map { recSource ->
+                        async(limitedDispatcher) {
+                            try {
+                                val page = withTimeoutOrNull(6_000L) {
+                                    recSource.requestNextPage(1)
+                                } ?: return@async emptyList()
+                                val recSourceId = recSource.associatedSourceId
+                                page.mangas.map { sManga ->
+                                    if (recSourceId != null) {
+                                        networkToLocalManga(sManga.toDomainManga(recSourceId))
+                                    } else {
+                                        sManga.toDomainManga(-1L)
+                                    }
                                 }
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (_: Exception) {
+                                emptyList()
                             }
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (_: Exception) {
-                            emptyList()
+                        }
+                    }.awaitAll()
+                    perSourceResults.forEach { candidates.addAll(it) }
+                }
+
+                if (isRealCatalogueSource) {
+                    // 1. Native same-source recommendation feeds (e.g. MangaDex, Comick)
+                    queryRecSources(nativeSources)
+
+                    // 2. Lightweight same-source search using genres / split authors for 1-tap browsing
+                    if (deduplicateInlineSuggestions(manga.ogTitle, candidates).size < 6) {
+                        for (query in buildSameSourceFallbackQueries(manga).take(3)) {
+                            try {
+                                val page = withTimeoutOrNull(5_000L) {
+                                    catalogueSource.getSearchManga(1, query, catalogueSource.getFilterList())
+                                }
+                                page?.mangas?.forEach { sManga ->
+                                    candidates.add(networkToLocalManga(sManga.toDomainManga(catalogueSource.id)))
+                                }
+                                if (deduplicateInlineSuggestions(manga.ogTitle, candidates).size >= 6) {
+                                    break
+                                }
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (_: Exception) {
+                                // Try next fallback query
+                            }
                         }
                     }
-                }.awaitAll()
 
-                perSourceResults.forEach { candidates.addAll(it) }
-
-                if (candidates.isEmpty() && catalogueSource != null && !catalogueSource.isLocalOrStub()) {
-                    val fallbackQuery = buildSameSourceFallbackQuery(manga)
-                    if (fallbackQuery != null) {
-                        try {
-                            val page = withTimeoutOrNull(6_000L) {
-                                catalogueSource.getSearchManga(1, fallbackQuery, catalogueSource.getFilterList())
-                            }
-                            page?.mangas?.forEach { sManga ->
-                                candidates.add(networkToLocalManga(sManga.toDomainManga(catalogueSource.id)))
-                            }
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (_: Exception) {
-                            // Ignore fallback search failures
-                        }
+                    // 3. Fall back to tracker recommendations only if same-source yielded nothing
+                    if (deduplicateInlineSuggestions(manga.ogTitle, candidates).isEmpty()) {
+                        queryRecSources(trackerSources)
                     }
+                } else {
+                    queryRecSources(trackerSources)
                 }
             } finally {
                 val deduped = deduplicateInlineSuggestions(manga.ogTitle, candidates)
@@ -2127,6 +2199,7 @@ class MangaScreenModel(
             // SY -->
             val meta: RaisedSearchMetadata?,
             val mergedData: MergedMangaData?,
+            val showInlineSuggestions: Boolean = true,
             val showRecommendationsInOverflow: Boolean,
             val showMergeInOverflow: Boolean,
             val showMergeWithAnother: Boolean,
@@ -2203,18 +2276,58 @@ class MangaScreenModel(
     }
 
     companion object {
-        private val GENERIC_MEDIA_TAGS = setOf("manga", "manhwa", "manhua", "webtoon", "comic")
+        private val GENERIC_MEDIA_TAGS = setOf(
+            "manga",
+            "manhwa",
+            "manhua",
+            "webtoon",
+            "comic",
+            "oneshot",
+            "one-shot",
+            "full color",
+            "long strip",
+            "adaptation",
+        )
+        private val AUTHOR_SPLIT_REGEX = Regex("[,/;]|\\s+&\\s+")
 
-        internal fun buildSameSourceFallbackQuery(manga: Manga): String? {
-            val author = manga.author?.trim()?.takeIf { it.length >= 2 }
-            if (author != null) return author
+        internal fun buildSameSourceFallbackQueries(manga: Manga): List<String> {
+            val queries = mutableListOf<String>()
+            val seen = HashSet<String>()
+
+            fun addQuery(raw: String) {
+                val trimmed = raw.trim()
+                if (trimmed.length >= 2 && seen.add(trimmed.lowercase())) {
+                    queries.add(trimmed)
+                }
+            }
 
             val genres = manga.genre.orEmpty()
                 .map { it.trim() }
                 .filter { it.length >= 2 }
-            return genres.firstOrNull { it.lowercase() !in GENERIC_MEDIA_TAGS }
-                ?: genres.firstOrNull()
+
+            // 1. Prefer specific (non-generic) genres first for broad same-source discovery
+            genres.filter { it.lowercase() !in GENERIC_MEDIA_TAGS }
+                .take(2)
+                .forEach(::addQuery)
+
+            // 2. Individual author tokens (handles "Author A, Author B" without dead-ending)
+            manga.author?.split(AUTHOR_SPLIT_REGEX)
+                .orEmpty()
+                .map { it.trim() }
+                .filter { it.length >= 2 }
+                .take(2)
+                .forEach(::addQuery)
+
+            // 3. Fall back to generic genre only if nothing else was found
+            if (queries.isEmpty()) {
+                genres.firstOrNull()?.let(::addQuery)
+            }
+
+            return queries.take(4)
         }
+
+        internal fun buildSameSourceFallbackQuery(manga: Manga): String? =
+            buildSameSourceFallbackQueries(manga).firstOrNull()
 
         internal fun deduplicateInlineSuggestions(
             currentTitle: String,

@@ -88,4 +88,37 @@ class SanctuaryGamificationTest {
         // 1 base + (35/7 = 5) + 2 quests - 1 protected = 7, capped at 5
         assertEquals(5, capped.streakShields)
     }
+
+    @Test
+    fun `XP never drops when currentStreak resets below longestStreak and breakdown sums to totalXp`() {
+        val beforeBreak = SanctuaryXpEngine.calculate(
+            chaptersRead = 20,
+            totalDurationMs = 2L * 60L * 60L * 1000L,
+            currentStreak = 14,
+            longestStreak = 14,
+            completedMangaCount = 1,
+            totalCheckInDays = 5,
+            dailyCheckInDone = true,
+        )
+        val afterBreak = SanctuaryXpEngine.calculate(
+            chaptersRead = 20,
+            totalDurationMs = 2L * 60L * 60L * 1000L,
+            currentStreak = 1,
+            longestStreak = 14,
+            completedMangaCount = 1,
+            totalCheckInDays = 5,
+            dailyCheckInDone = false,
+        )
+
+        assertEquals(beforeBreak.totalXp, afterBreak.totalXp)
+        assertEquals(beforeBreak.level, afterBreak.level)
+
+        val b = afterBreak.xpBreakdown
+        assertEquals(
+            b.chaptersXp + b.hoursXp + b.streakXp + b.completedXp + b.badgeXp + b.checkInXp + b.dailyQuestXp,
+            afterBreak.totalXp,
+        )
+        assertEquals(2 to "Apprentice", SanctuaryXpEngine.nextRankMilestone(1))
+        assertEquals(null, SanctuaryXpEngine.nextRankMilestone(50))
+    }
 }

@@ -64,4 +64,18 @@ class GetReadingStatsStreakTest {
         val longest = GetReadingStats.calculateLongestStreak(dates, currentStreak = 2)
         assertEquals(5, longest)
     }
+
+    @Test
+    fun `calculateLongestLocalStreak handles disjoint LocalDate runs`() {
+        val today = java.time.LocalDate.of(2026, 12, 29)
+        val dates = listOf(
+            today,
+            today.minusDays(1),
+            today.minusDays(6),
+            today.minusDays(7),
+            today.minusDays(8),
+            today.minusDays(9),
+        )
+        assertEquals(4, GetReadingStats.calculateLongestLocalStreak(dates, currentStreak = 2))
+    }
 }

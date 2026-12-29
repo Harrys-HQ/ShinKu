@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.AutoGraph
 import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.EmojiEvents
@@ -20,7 +21,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -35,6 +38,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.shinku.reader.domain.history.model.Badge
 import com.shinku.reader.domain.history.model.SanctuaryXpEngine
 import com.shinku.reader.exh.source.ShinKuPreferences
 import com.shinku.reader.i18n.MR
@@ -73,6 +77,7 @@ fun StatsScreenContent(
 ) {
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var showIdentityDialog by remember { mutableStateOf(false) }
+    var selectedNextBadge by remember { mutableStateOf<Badge?>(null) }
 
     val shinkuPreferences = remember { Injekt.get<ShinKuPreferences>() }
     val nickname by shinkuPreferences.readerNickname().collectAsState()
@@ -86,6 +91,28 @@ fun StatsScreenContent(
             completedMangaCount = state.overview.completedMangaCount,
             earnedBadges = state.milestones.earnedBadges,
         )
+    }
+
+    val earnedIds = remember(state.milestones.earnedBadges) {
+        state.milestones.earnedBadges.map { it.id }.toSet()
+    }
+    val initialLastLevel = remember { shinkuPreferences.lastSeenLevel().get() }
+    val initialSeenBadges = remember { shinkuPreferences.seenBadgeIds().get() }
+    val newBadgeIds = remember(earnedIds, initialSeenBadges) {
+        if (initialSeenBadges.isEmpty()) emptySet() else earnedIds - initialSeenBadges
+    }
+    var showLevelUpBanner by remember(levelInfo.level, initialLastLevel) {
+        mutableStateOf(initialLastLevel > 0 && levelInfo.level > initialLastLevel)
+    }
+
+    LaunchedEffect(levelInfo.level, earnedIds) {
+        if (levelInfo.level > shinkuPreferences.lastSeenLevel().get()) {
+            shinkuPreferences.lastSeenLevel().set(levelInfo.level)
+        }
+        val currentSeen = shinkuPreferences.seenBadgeIds().get()
+        if (!currentSeen.containsAll(earnedIds)) {
+            shinkuPreferences.seenBadgeIds().set(currentSeen + earnedIds)
+        }
     }
 
     val activeTitle = remember(equippedTitle, levelInfo.defaultRankTitle) {
@@ -104,6 +131,18 @@ fun StatsScreenContent(
         ReaderIdentityDialog(
             unlockedTitles = state.milestones.earnedBadges.map { it.name },
             onDismiss = { showIdentityDialog = false },
+        )
+    }
+
+    selectedNextBadge?.let { badge ->
+        BadgeDetailDialog(
+            badge = badge,
+            isEquipped = equippedTitle == badge.name,
+            onToggleEquip = {
+                shinkuPreferences.equippedBadgeTitle().set(if (equippedTitle == badge.name) "" else badge.name)
+                selectedNextBadge = null
+            },
+            onDismiss = { selectedNextBadge = null },
         )
     }
 
@@ -157,6 +196,42 @@ fun StatsScreenContent(
             )
         }
 
+        if (showLevelUpBanner) {
+            item {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = MaterialTheme.padding.medium),
+                    shape = SanctuaryShapes.card,
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
+                    border = SanctuaryBrushes.subtleBorder(),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.AutoAwesome,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Text(
+                            text = "Level Up! You reached Level ${levelInfo.level} (${levelInfo.defaultRankTitle})",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(onClick = { showLevelUpBanner = false }) {
+                            Text("Dismiss")
+                        }
+                    }
+                }
+            }
+        }
+
         item {
             SanctuaryStatsTabSelector(
                 selectedIndex = selectedTab,
@@ -186,6 +261,7 @@ fun StatsScreenContent(
                             NextMilestonesCard(
                                 badges = state.milestones.badges,
                                 onViewAllBadges = { selectedTab = SanctuaryStatsTab.MASTERY.ordinal },
+                                onBadgeClick = { selectedNextBadge = it },
                             )
                             SanctuaryBentoOverview(
                                 overview = state.overview,
@@ -206,7 +282,10 @@ fun StatsScreenContent(
                             )
                         }
                         SanctuaryStatsTab.MASTERY -> {
-                            MilestoneSection(data = state.milestones)
+                            MilestoneSection(
+                                data = state.milestones,
+                                newBadgeIds = newBadgeIds,
+                            )
                         }
                     }
                 }

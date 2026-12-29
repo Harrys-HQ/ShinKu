@@ -1,5 +1,6 @@
 package com.shinku.reader.presentation.more.stats.components
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.shinku.reader.domain.history.model.Badge
@@ -33,6 +35,7 @@ internal fun selectNextUpBadges(badges: List<Badge>, limit: Int = 2): List<Badge
 fun NextMilestonesCard(
     badges: List<Badge>,
     onViewAllBadges: () -> Unit,
+    onBadgeClick: (Badge) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val nextUp = remember(badges) { selectNextUpBadges(badges) }
@@ -75,7 +78,10 @@ fun NextMilestonesCard(
                     shape = SanctuaryShapes.medium,
                     color = MaterialTheme.colorScheme.surface.copy(alpha = 0.65f),
                     border = SanctuaryBrushes.subtleBorder(),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(SanctuaryShapes.medium)
+                        .clickable { onBadgeClick(badge) },
                 ) {
                     Column(
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),

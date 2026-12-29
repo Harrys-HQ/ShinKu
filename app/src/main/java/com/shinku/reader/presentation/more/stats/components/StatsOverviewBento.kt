@@ -26,6 +26,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.shinku.reader.domain.history.model.DailyQuest
@@ -65,31 +67,68 @@ fun DailySanctuaryQuestsCard(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 SanctuarySectionHeader(
                     title = "Daily Sanctuary Quests",
                     overline = "DAILY COMMISSIONS ($completedCount/$totalCount)",
+                    modifier = Modifier.weight(1f),
                 )
-                Surface(
+                androidx.compose.foundation.layout.Box(
                     modifier = Modifier
+                        .heightIn(min = 44.dp)
                         .clip(SanctuaryShapes.pill)
                         .clickable { showShieldDialog = true },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Surface(
+                        shape = SanctuaryShapes.pill,
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Shield,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(14.dp),
+                            )
+                            Text(
+                                text = if (levelInfo.streakShields == 1) "1 Shield" else "${levelInfo.streakShields} Shields",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (completedCount == totalCount && totalCount > 0) {
+                Surface(
                     shape = SanctuaryShapes.pill,
-                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         Icon(
-                            imageVector = Icons.Outlined.Shield,
+                            imageVector = Icons.Outlined.CheckCircle,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(14.dp),
+                            modifier = Modifier.size(15.dp),
                         )
                         Text(
-                            text = if (levelInfo.streakShields == 1) "1 Shield" else "${levelInfo.streakShields} Shields",
+                            text = "All Daily Commissions Complete",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary,
@@ -192,8 +231,12 @@ private fun QuestRow(
                     height = 5.dp,
                 )
                 if (quest.id == "daily_checkin" && !quest.isCompleted && onDailyCheckIn != null) {
+                    val haptic = LocalHapticFeedback.current
                     FilledTonalButton(
-                        onClick = onDailyCheckIn,
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            onDailyCheckIn()
+                        },
                         shape = SanctuaryShapes.pill,
                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
                         modifier = Modifier.heightIn(min = 44.dp),

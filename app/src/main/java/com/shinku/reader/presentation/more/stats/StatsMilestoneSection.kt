@@ -69,6 +69,7 @@ enum class MilestoneStatusFilter(val label: String) {
 internal fun MilestoneSection(
     data: com.shinku.reader.presentation.more.stats.data.StatsData.Milestones,
     modifier: Modifier = Modifier,
+    newBadgeIds: Set<String> = emptySet(),
 ) {
     if (data.badges.isEmpty()) return
 
@@ -174,21 +175,39 @@ internal fun MilestoneSection(
                 }
             }
 
-            val fontScale = LocalDensity.current.fontScale
-            BoxWithConstraints(Modifier.fillMaxWidth()) {
-                val columns = (maxWidth / (170.dp * fontScale.coerceAtLeast(1f))).toInt().coerceIn(1, 3)
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    filteredBadges.chunked(columns).forEach { rowBadges ->
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            rowBadges.forEach { badge ->
-                                MilestoneCard(
-                                    badge = badge,
-                                    isEquipped = equippedTitle == badge.name,
-                                    onClick = { selectedBadge = badge },
-                                    modifier = Modifier.weight(1f),
-                                )
+            if (filteredBadges.isEmpty()) {
+                Surface(
+                    shape = SanctuaryShapes.medium,
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.55f),
+                    border = SanctuaryBrushes.subtleBorder(),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = "No badges match this filter yet.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth().padding(20.dp),
+                    )
+                }
+            } else {
+                val fontScale = LocalDensity.current.fontScale
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    val columns = (maxWidth / (170.dp * fontScale.coerceAtLeast(1f))).toInt().coerceIn(1, 3)
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        filteredBadges.chunked(columns).forEach { rowBadges ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                rowBadges.forEach { badge ->
+                                    MilestoneCard(
+                                        badge = badge,
+                                        isEquipped = equippedTitle == badge.name,
+                                        isNew = badge.id in newBadgeIds,
+                                        onClick = { selectedBadge = badge },
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
+                                repeat(columns - rowBadges.size) { Box(Modifier.weight(1f)) }
                             }
-                            repeat(columns - rowBadges.size) { Box(Modifier.weight(1f)) }
                         }
                     }
                 }
@@ -197,73 +216,14 @@ internal fun MilestoneSection(
     }
 
     selectedBadge?.let { badge ->
-        val isEquipped = equippedTitle == badge.name
-        AlertDialog(
-            onDismissRequest = { selectedBadge = null },
-            title = {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-                    Text(
-                        text = "${badge.tier.icon} ${badge.name}",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        textAlign = TextAlign.Center,
-                    )
-                    Text(
-                        text = "${badge.tier.label} Tier • ${badge.category.label}",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                }
+        BadgeDetailDialog(
+            badge = badge,
+            isEquipped = equippedTitle == badge.name,
+            onToggleEquip = {
+                shinkuPreferences.equippedBadgeTitle().set(if (equippedTitle == badge.name) "" else badge.name)
+                selectedBadge = null
             },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-                    Text(text = badge.description, style = MaterialTheme.typography.bodyMedium)
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(
-                                text = if (badge.isEarned) "Unlocked 🎉" else "${(badge.progress * 100).toInt()}% Complete",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary,
-                            )
-                            Text(text = badge.progressText, style = MaterialTheme.typography.labelSmall)
-                        }
-                        LinearProgressIndicator(
-                            progress = { badge.progress },
-                            modifier = Modifier.fillMaxWidth().height(6.dp).clip(SanctuaryShapes.pill),
-                            color = MaterialTheme.colorScheme.primary,
-                            trackColor = MaterialTheme.colorScheme.surfaceVariant,
-                        )
-                    }
-                    if (badge.hint.isNotBlank()) {
-                        Text(
-                            text = "💡 ${badge.hint}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            },
-            confirmButton = {
-                if (badge.isEarned) {
-                    Button(
-                        onClick = {
-                            shinkuPreferences.equippedBadgeTitle().set(if (isEquipped) "" else badge.name)
-                            selectedBadge = null
-                        },
-                        shape = SanctuaryShapes.medium,
-                    ) {
-                        Text(if (isEquipped) "Unequip Title" else "Equip as Title")
-                    }
-                } else {
-                    TextButton(onClick = { selectedBadge = null }) { Text("Close") }
-                }
-            },
-            dismissButton = {
-                if (badge.isEarned) {
-                    TextButton(onClick = { selectedBadge = null }) { Text("Close") }
-                }
-            },
+            onDismiss = { selectedBadge = null },
         )
     }
 
@@ -285,9 +245,83 @@ internal fun MilestoneSection(
 }
 
 @Composable
+internal fun BadgeDetailDialog(
+    badge: Badge,
+    isEquipped: Boolean,
+    onToggleEquip: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = "${badge.tier.icon} ${badge.name}",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center,
+                )
+                Text(
+                    text = "${badge.tier.label} Tier • ${badge.category.label}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+                Text(text = badge.description, style = MaterialTheme.typography.bodyMedium)
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = if (badge.isEarned) "Unlocked 🎉" else "${(badge.progress * 100).toInt()}% Complete",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        Text(text = badge.progressText, style = MaterialTheme.typography.labelSmall)
+                    }
+                    LinearProgressIndicator(
+                        progress = { badge.progress },
+                        modifier = Modifier.fillMaxWidth().height(6.dp).clip(SanctuaryShapes.pill),
+                        color = MaterialTheme.colorScheme.primary,
+                        trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                    )
+                }
+                if (badge.hint.isNotBlank()) {
+                    Text(
+                        text = "💡 ${badge.hint}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            if (badge.isEarned) {
+                Button(
+                    onClick = onToggleEquip,
+                    shape = SanctuaryShapes.medium,
+                ) {
+                    Text(if (isEquipped) "Unequip Title" else "Equip as Title")
+                }
+            } else {
+                TextButton(onClick = onDismiss) { Text("Close") }
+            }
+        },
+        dismissButton = {
+            if (badge.isEarned) {
+                TextButton(onClick = onDismiss) { Text("Close") }
+            }
+        },
+    )
+}
+
+@Composable
 private fun MilestoneCard(
     badge: Badge,
     isEquipped: Boolean,
+    isNew: Boolean = false,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -347,7 +381,23 @@ private fun MilestoneCard(
                         modifier = Modifier.size(16.dp),
                     )
                 }
-                Text(text = badge.tier.icon, style = MaterialTheme.typography.labelSmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (isNew) {
+                        Surface(
+                            shape = SanctuaryShapes.pill,
+                            color = MaterialTheme.colorScheme.primary,
+                        ) {
+                            Text(
+                                text = "NEW",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
+                            )
+                        }
+                    }
+                    Text(text = badge.tier.icon, style = MaterialTheme.typography.labelSmall)
+                }
             }
 
             Text(

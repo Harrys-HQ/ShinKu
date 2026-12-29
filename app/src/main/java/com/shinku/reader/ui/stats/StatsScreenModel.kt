@@ -58,7 +58,9 @@ class StatsScreenModel(
         // SY -->
         kotlinx.coroutines.flow.combine(_allRead, _refreshTrigger) { allRead, _ -> allRead }
             .onEach { allRead ->
-            mutableState.update { StatsScreenState.Loading }
+            if (mutableState.value !is StatsScreenState.Success) {
+                mutableState.update { StatsScreenState.Loading }
+            }
             val nextState = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
                 val libraryManga = getLibraryManga.await() + if (allRead) {
                     getReadMangaNotInLibraryView.await()

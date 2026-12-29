@@ -31,8 +31,12 @@ class GetApplicationRelease(
 
         // Check if latest version is different from current version
         // SY -->
-        val isNewVersion =
-            isNewVersion(arguments.isPreview, arguments.syDebugVersion, arguments.versionName, release.version)
+        val isNewVersion = Companion.isNewVersion(
+            arguments.isPreview,
+            arguments.syDebugVersion,
+            arguments.versionName,
+            release.version,
+        )
         // SY <--
         return when {
             isNewVersion -> Result.NewUpdate(release)
@@ -41,34 +45,55 @@ class GetApplicationRelease(
     }
 
     // SY -->
-    private fun isNewVersion(
-        isPreview: Boolean,
-        syDebugVersion: String,
-        versionName: String,
-        versionTag: String,
-    ): Boolean {
-        // Removes prefixes like "r" or "v"
-        val newVersion = versionTag.replace("[^\\d.]".toRegex(), "")
-        return if (isPreview) {
-            // Preview builds: based on releases in "Harrys-HQ/ShinKu" repo
-            // tagged as something like "508"
-            val currentInt = syDebugVersion.toIntOrNull()
-            currentInt != null && newVersion.toInt() > currentInt
-        } else {
-            // Release builds: based on releases in "Harrys-HQ/ShinKu" repo
-            // tagged as something like "2.0.0"
-            val oldVersion = versionName.replace("[^\\d.]".toRegex(), "")
+    companion object {
+        internal fun isNewVersion(
+            isPreview: Boolean,
+            syDebugVersion: String,
+            versionName: String,
+            versionTag: String,
+        ): Boolean {
+            // Removes prefixes like "r" or "v"
+            val newVersion = versionTag.trim().removePrefix("v").removePrefix("V").removePrefix("r").removePrefix("R")
+            return if (isPreview) {
+                val currentInt = syDebugVersion.toIntOrNull()
+                val newInt = newVersion.replace("[^\\d]".toRegex(), "").toIntOrNull()
+                currentInt != null && newInt != null && newInt > currentInt
+            } else {
+                val oldVersion = versionName.trim().removePrefix("v").removePrefix("V").removePrefix("r").removePrefix("R")
+                val (newBase, newPre) = splitSemver(newVersion)
+                val (oldBase, oldPre) = splitSemver(oldVersion)
 
-            val newSemVer = newVersion.split(".").map { it.toInt() }
-            val oldSemVer = oldVersion.split(".").map { it.toInt() }
+                val maxLen = maxOf(newBase.size, oldBase.size)
+                for (i in 0 until maxLen) {
+                    val newPart = newBase.getOrElse(i) { 0 }
+                    val oldPart = oldBase.getOrElse(i) { 0 }
+                    if (newPart > oldPart) return true
+                    if (newPart < oldPart) return false
+                }
 
-            oldSemVer.mapIndexed { index, i ->
-                if (newSemVer[index] > i) {
-                    return true
+                when {
+                    oldPre != null && newPre == null -> true
+                    oldPre == null && newPre != null -> false
+                    oldPre != null && newPre != null -> {
+                        val oldNum = oldPre.substringAfterLast('.').toIntOrNull()
+                        val newNum = newPre.substringAfterLast('.').toIntOrNull()
+                        if (oldNum != null && newNum != null && oldPre.substringBeforeLast('.', "") == newPre.substringBeforeLast('.', "")) {
+                            newNum > oldNum
+                        } else {
+                            newPre > oldPre
+                        }
+                    }
+                    else -> false
                 }
             }
+        }
 
-            false
+        private fun splitSemver(version: String): Pair<List<Int>, String?> {
+            val dashIdx = version.indexOf('-')
+            val baseStr = if (dashIdx >= 0) version.substring(0, dashIdx) else version
+            val preStr = if (dashIdx >= 0 && dashIdx + 1 < version.length) version.substring(dashIdx + 1) else null
+            val parts = baseStr.split(".").mapNotNull { it.replace("[^\\d]".toRegex(), "").toIntOrNull() }
+            return parts to preStr
         }
     }
     // SY <--
