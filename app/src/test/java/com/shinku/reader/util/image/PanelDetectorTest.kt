@@ -310,4 +310,87 @@ class PanelDetectorTest {
         assertEquals(450f, panels[1].top)
         assertEquals(900f, panels[1].bottom)
     }
+
+    @Test
+    fun `detectFromPixels splits narrow 4-5px vertical gutters and does not split cut-off speech bubble`() {
+        // Reproduces #106 (Isekai Yakkyoku Ch. 72 Page 5): 1080x975 full-bleed top panel,
+        // 22px white horizontal gutter (y = 821..843), and bottom 3-panel strip (y = 843..975)
+        // with 5px (x = 349..354) and 4px (x = 691..695) white vertical gutters, solid 5px top
+        // border, NO bottom border (cut off mid-panel), and a wide white speech bubble interior
+        // on the right half of the rightmost panel (x = 800..1080).
+        val width = 1080
+        val height = 975
+        val white = 0xFFFFFFFF.toInt()
+        val black = 0xFF000000.toInt()
+        val gray1 = 0xFFB1B1B1.toInt()
+        val gray2 = 0xFF5B5B5B.toInt()
+        val pixels = IntArray(width * height) { white }
+
+        for (y in 0 until 821) {
+            for (x in 0 until width) {
+                pixels[y * width + x] = if (x < width / 2) gray1 else gray2
+            }
+        }
+        for (y in 818 until 821) {
+            for (x in 0 until width) {
+                pixels[y * width + x] = black
+            }
+        }
+
+        // Bottom strip: solid 5px top border (y = 843..847), open bottom edge
+        for (y in 843 until height) {
+            for (x in 0 until width) {
+                if (x in 349 until 354 || x in 691 until 695) continue
+                val isTopBorder = y < 848
+                val isSideBorder = x < 3 || x == 346 || x == 356 || x == 688 || x == 697 || x >= width - 3
+                val isSpeechBubble = x >= 800 && y >= 855
+                pixels[y * width + x] = when {
+                    isTopBorder || isSideBorder -> black
+                    isSpeechBubble -> white
+                    else -> gray1
+                }
+            }
+        }
+
+        val rtl = PanelDetector.detectFromPixels(pixels, width, height, isRtl = true)
+        assertEquals(4, rtl.size)
+        assertEquals(PanelDetector.PanelBounds(0f, 0f, 1080f, 821f), rtl[0])
+        assertEquals(PanelDetector.PanelBounds(695f, 843f, 1080f, 975f), rtl[1])
+        assertEquals(PanelDetector.PanelBounds(354f, 843f, 691f, 975f), rtl[2])
+        assertEquals(PanelDetector.PanelBounds(0f, 843f, 349f, 975f), rtl[3])
+
+        val ltr = PanelDetector.detectFromPixels(pixels, width, height, isRtl = false)
+        assertEquals(4, ltr.size)
+        assertEquals(PanelDetector.PanelBounds(0f, 0f, 1080f, 821f), ltr[0])
+        assertEquals(PanelDetector.PanelBounds(0f, 843f, 349f, 975f), ltr[1])
+        assertEquals(PanelDetector.PanelBounds(354f, 843f, 691f, 975f), ltr[2])
+        assertEquals(PanelDetector.PanelBounds(695f, 843f, 1080f, 975f), ltr[3])
+    }
+
+    @Test
+    fun `detectFromPixels does not split single wide cut-off panel with unbroken top border and white speech bubble`() {
+        val width = 800
+        val height = 400
+        val white = 0xFFFFFFFF.toInt()
+        val black = 0xFF000000.toInt()
+        val gray = 0xFF999999.toInt()
+        val pixels = IntArray(width * height) { white }
+
+        // Single wide panel from y = 100..400 with solid top border, cut-off open bottom,
+        // gray screentone on the left, and a wide pure-white speech bubble on the right.
+        for (y in 100 until height) {
+            for (x in 20 until 780) {
+                val isBorder = y < 105 || x < 24 || x >= 776
+                val isBubble = x in 420 until 740 && y >= 130
+                pixels[y * width + x] = when {
+                    isBorder -> black
+                    isBubble -> white
+                    else -> gray
+                }
+            }
+        }
+
+        val panels = PanelDetector.detectFromPixels(pixels, width, height, isRtl = true)
+        assertEquals(1, panels.size)
+    }
 }

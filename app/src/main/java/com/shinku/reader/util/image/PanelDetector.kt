@@ -66,7 +66,7 @@ class PanelDetector {
                 height = height,
                 bgColor = bgColor,
                 minHorizontalGutter = maxOf(6, (height * 0.006f).toInt()),
-                minVerticalGutter = maxOf(6, (width * 0.006f).toInt()),
+                minVerticalGutter = maxOf(3, (width * 0.003f).toInt()),
                 minPanelWidth = width * 0.16f,
                 minPanelHeight = height * 0.12f,
             )
@@ -386,6 +386,9 @@ class PanelDetector {
             return null
         }
 
+        private const val EDGE_TOP_OPEN = 1
+        private const val EDGE_BOTTOM_OPEN = 2
+
         private fun findBridgedVerticalGutter(
             ctx: ScanContext,
             left: Float,
@@ -397,11 +400,15 @@ class PanelDetector {
             val end = (right - ctx.minPanelWidth).toInt()
             if (start >= end) return null
 
+            val leftInt = left.toInt().coerceIn(0, ctx.width)
+            val rightInt = right.toInt().coerceIn(0, ctx.width)
             val topInt = top.toInt().coerceIn(0, ctx.height)
             val bottomInt = bottom.toInt().coerceIn(0, ctx.height)
             val span = bottomInt - topInt
             if (span <= 0) return null
 
+            val minBridgedGutter = maxOf(6, (ctx.width * 0.006f).toInt())
+            val maxBridgedGutter = maxOf(40, (ctx.width * 0.08f).toInt())
             val edgeBand = maxOf(6, (span * 0.06f).toInt()).coerceAtMost(span)
             val minRunFromEdge = maxOf(edgeBand, (span * 0.40f).toInt())
             val minTotalBg = (span * 0.55f).toInt()
@@ -409,40 +416,91 @@ class PanelDetector {
             var bestGutter: Pair<Int, Int>? = null
             var maxGutterWidth = 0
             var currentGutterStart = -1
+            var anyTopOpen = false
+            var anyBottomOpen = false
+
+            fun evaluateCandidate(gutterStart: Int, gutterEnd: Int) {
+                val gutterWidth = gutterEnd - gutterStart
+                if (gutterWidth !in minBridgedGutter..maxBridgedGutter ||
+                    gutterWidth <= maxGutterWidth ||
+                    gutterStart - left < ctx.minPanelWidth ||
+                    right - gutterEnd < ctx.minPanelWidth
+                ) {
+                    return
+                }
+                if (!anyTopOpen && anyBottomOpen &&
+                    hasUnbrokenHorizontalBorder(ctx, leftInt, rightInt, topInt, topInt + edgeBand, gutterStart, gutterEnd)
+                ) {
+                    return
+                }
+                if (anyTopOpen && !anyBottomOpen &&
+                    hasUnbrokenHorizontalBorder(ctx, leftInt, rightInt, bottomInt - edgeBand, bottomInt, gutterStart, gutterEnd)
+                ) {
+                    return
+                }
+                maxGutterWidth = gutterWidth
+                bestGutter = gutterStart to gutterEnd
+            }
 
             for (x in start..end) {
-                if (isBridgedGutterColumn(ctx, topInt, bottomInt, x, edgeBand, minRunFromEdge, minTotalBg)) {
-                    if (currentGutterStart == -1) currentGutterStart = x
-                } else if (currentGutterStart != -1) {
-                    val gutterWidth = x - currentGutterStart
-                    if (gutterWidth >= ctx.minVerticalGutter &&
-                        gutterWidth > maxGutterWidth &&
-                        currentGutterStart - left >= ctx.minPanelWidth &&
-                        right - x >= ctx.minPanelWidth
-                    ) {
-                        maxGutterWidth = gutterWidth
-                        bestGutter = currentGutterStart to x
+                val flags = bridgedGutterEdgeFlags(ctx, topInt, bottomInt, x, edgeBand, minRunFromEdge, minTotalBg)
+                if (flags != 0) {
+                    if (currentGutterStart == -1) {
+                        currentGutterStart = x
+                        anyTopOpen = false
+                        anyBottomOpen = false
                     }
+                    if ((flags and EDGE_TOP_OPEN) != 0) anyTopOpen = true
+                    if ((flags and EDGE_BOTTOM_OPEN) != 0) anyBottomOpen = true
+                } else if (currentGutterStart != -1) {
+                    evaluateCandidate(currentGutterStart, x)
                     currentGutterStart = -1
                 }
             }
 
             if (currentGutterStart != -1) {
-                val gutterEnd = end + 1
-                val gutterWidth = gutterEnd - currentGutterStart
-                if (gutterWidth >= ctx.minVerticalGutter &&
-                    gutterWidth > maxGutterWidth &&
-                    currentGutterStart - left >= ctx.minPanelWidth &&
-                    right - gutterEnd >= ctx.minPanelWidth
-                ) {
-                    bestGutter = currentGutterStart to gutterEnd
-                }
+                evaluateCandidate(currentGutterStart, end + 1)
             }
 
             return bestGutter?.let { it.first.toFloat() to it.second.toFloat() }
         }
 
-        private fun isBridgedGutterColumn(
+        private fun hasUnbrokenHorizontalBorder(
+            ctx: ScanContext,
+            left: Int,
+            right: Int,
+            bandTop: Int,
+            bandBottom: Int,
+            gutterStart: Int,
+            gutterEnd: Int,
+        ): Boolean {
+            val rowWidth = right - left
+            if (rowWidth <= 0 || bandBottom <= bandTop || gutterEnd <= gutterStart) return false
+            for (y in bandTop until bandBottom) {
+                val rowOffset = y * ctx.width
+                var gutterCovered = true
+                for (x in gutterStart until gutterEnd) {
+                    if (isColorMatch(ctx.pixels[rowOffset + x], ctx.bgColor)) {
+                        gutterCovered = false
+                        break
+                    }
+                }
+                if (!gutterCovered) continue
+
+                var nonBgCount = 0
+                for (x in left until right) {
+                    if (!isColorMatch(ctx.pixels[rowOffset + x], ctx.bgColor)) {
+                        nonBgCount++
+                    }
+                }
+                if (nonBgCount * 10 >= rowWidth * 9) {
+                    return true
+                }
+            }
+            return false
+        }
+
+        private fun bridgedGutterEdgeFlags(
             ctx: ScanContext,
             top: Int,
             bottom: Int,
@@ -450,8 +508,8 @@ class PanelDetector {
             edgeBand: Int,
             minRunFromEdge: Int,
             minTotalBg: Int,
-        ): Boolean {
-            if (x !in 0 until ctx.width || bottom <= top) return false
+        ): Int {
+            if (x !in 0 until ctx.width || bottom <= top) return 0
 
             var topEdgeEmpty = true
             for (y in top until (top + edgeBand)) {
@@ -469,7 +527,7 @@ class PanelDetector {
                 }
             }
 
-            if (!topEdgeEmpty && !bottomEdgeEmpty) return false
+            if (!topEdgeEmpty && !bottomEdgeEmpty) return 0
 
             var totalBg = 0
             for (y in top until bottom) {
@@ -477,8 +535,9 @@ class PanelDetector {
                     totalBg++
                 }
             }
-            if (totalBg < minTotalBg) return false
+            if (totalBg < minTotalBg) return 0
 
+            var flags = 0
             if (topEdgeEmpty) {
                 var run = 0
                 var noiseUsed = false
@@ -492,7 +551,7 @@ class PanelDetector {
                         break
                     }
                 }
-                if (run >= minRunFromEdge) return true
+                if (run >= minRunFromEdge) flags = flags or EDGE_TOP_OPEN
             }
 
             if (bottomEdgeEmpty) {
@@ -508,10 +567,10 @@ class PanelDetector {
                         break
                     }
                 }
-                if (run >= minRunFromEdge) return true
+                if (run >= minRunFromEdge) flags = flags or EDGE_BOTTOM_OPEN
             }
 
-            return false
+            return flags
         }
 
         private fun isRowEmpty(ctx: ScanContext, left: Int, right: Int, y: Int): Boolean {

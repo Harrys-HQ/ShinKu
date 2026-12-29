@@ -1,5 +1,9 @@
 # ShinKu Changelog
 
+## 2.8.16-preview.1 (2026-12-29)
+
+- **Split Panels Cropping Fix Preview (#106).** Lowered vertical gutter detection threshold to catch tight 4–5px vertical gutters between manga panels and hardened bridged-gutter detection so open-bottom cut-off speech bubbles are no longer sliced in half.
+
 ## 2.8.15 (2026-12-29)
 
 - **Inline Suggestions & Find Similar Vibes Fix (#105).** Decoupled Inline Suggestions from the legacy **Recommendations in overflow** setting with a dedicated **Inline suggestions** toggle (enabled by default), prioritized lightweight same-source genre/split-author discovery for 1-tap browsing, and resolved **Find Similar Vibes** against the current source first instead of launching a 44-source global search.

@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <changelog bulletedList="true">
+    <changelogversion versionName="2.8.16-preview.1" changeDate="December 29, 2026">
+        <changelogtext>[b]Split Panels Cropping Fix Preview (#106)[/b]. Lowered vertical gutter detection threshold to catch tight 4-5px vertical gutters between manga panels and hardened bridged-gutter detection so open-bottom cut-off speech bubbles are no longer sliced in half.</changelogtext>
+    </changelogversion>
     <changelogversion versionName="2.8.15" changeDate="December 29, 2026">
         <changelogtext>[b]Inline Suggestions &amp; Find Similar Vibes Fix (#105)[/b]. Decoupled Inline Suggestions from the legacy Recommendations in overflow setting with a dedicated Inline suggestions toggle (enabled by default), prioritized lightweight same-source genre and split-author discovery for 1-tap browsing, and resolved Find Similar Vibes against the current source first instead of launching a 44-source global search.</changelogtext>
         <changelogtext>[b]In-App Updater ABI &amp; Version Fix[/b]. Fixed release asset matching for devRelease APK filenames across arm64-v8a, armeabi-v7a, x86, and x86_64 with a universal APK fallback, and fixed semver and preview-to-stable version comparison.</changelogtext>
