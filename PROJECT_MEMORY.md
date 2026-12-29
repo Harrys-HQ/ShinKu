@@ -1,10 +1,38 @@
 # ShinKu project memory
 
-Last updated: 2026-12-29. Latest stable release: `2.8.14` (`166`). Latest preview release: `2.8.13-preview.1` (`164`). Baseline review commit: `19121ebce1`.
+Last updated: 2026-12-29. Latest stable release: `2.8.15` (`167`). Latest preview release: `2.8.13-preview.1` (`164`). Baseline review commit: `19121ebce1`.
 
 ## Owner standing preference — Detailed memory & review summaries
 
 - Always record detailed output of **changes made, approach/rationale, verification results, and overall outcome** in `PROJECT_MEMORY.md` (and in session summaries) so the owner can review alignment and confirm everything is on the right track before release.
+
+## Stable 2.8.15 published — December 29
+
+- Published [ShinKu 2.8.15](https://github.com/Harrys-HQ/ShinKu/releases/tag/v2.8.15) (`versionCode = 167`) from `ce9d854a9b` on `origin/main` with all five `devRelease` APKs uploaded and verified (`arm64-v8a`, `armeabi-v7a`, `universal`, `x86`, `x86_64`), and updated `docs/version.json`, `docs/CHANGELOG.md`, and `changelog_release.xml`.
+
+### Changes & Approach
+- **`#105` — Inline Suggestions carousel missing & `Find Similar Vibes` 44-source stall**:
+  - **Root cause**: `MangaSuggestionsSection` was gated on `!state.showRecommendationsInOverflow` (hiding the entire carousel whenever `recommends_in_overflow = true`), `loadInlineSuggestions` queried AniList/MAL before same-source and passed unsplit multi-author strings, and `findSimilarVibes()` pushed `GlobalSearchScreen(event.titles.joinToString(" "))` across all installed sources.
+  - **Fix**: Added `UiPreferences.showInlineSuggestions()` (default `true`, exposed in `SettingsShinKuSettingsScreen.kt`), decoupled `MangaSuggestionsSection` from `recommendsInOverflow`, prioritized same-source discovery with `buildSameSourceFallbackQueries` (non-generic genres + split author tokens) and post-refresh retry in `MangaScreenModel.kt`, and resolved `Find Similar Vibes` against the current `CatalogueSource` first (with single-title fallback).
+- **In-App Updater ABI & Semver Fix (`Release.kt`, `GetApplicationRelease.kt`, `NotificationHandler.kt`)**:
+  - **Root cause**: `Release.getDownloadLink()` checked `"ShinKu$apkVariant-"` which missed `-dev-` in `ShinKu-dev-<abi>-release.apk`, always falling back to `assets[0]` (`arm64-v8a`) and breaking in-app updates for non-`arm64-v8a` / universal APK users; `isNewVersion` also lacked `<` early returns and crashed on preview-to-stable semver lengths.
+  - **Fix**: Matched `-$abi-` / `-$abi.apk` across `Build.SUPPORTED_ABIS` with a `universal` APK fallback, rewrote semver/pre-release comparison in `GetApplicationRelease.isNewVersion`, and added `PendingIntent.FLAG_UPDATE_CURRENT` to `installApkPendingActivity`.
+- **Stats & Gamification Reliability + UI/UX (`SanctuaryGamification.kt`, `GetReadingStats.kt`, `StreakReminderJob.kt`, `StatsScreenModel.kt`, `MoreTab.kt`, `presentation/more/...`)**:
+  - **Logic**: Prevented XP/level drops on streak resets (`maxOf(currentStreak, longestStreak) * 60L`) and midnight quest resets (`totalCheckInDays * 50L`), carried over quest-earned shields (`bonusShields`, up to `+2` from prior 14d check-ins/15m+ focus) into unified `calculateAvailableShields` and streak bridging, evaluated streak badges against `longestStreak`, fixed genre double-counting, and gated velocity badges on `>= 10m` reading duration.
+  - **Performance & UI/UX**: Added lightweight `GetReadingStats.getStreakSummary()` for `StreakReminderJob`, migrated date math to `java.time.LocalDate`/`ChronoUnit`, made `StatsScreenModel` check-ins update in-place without flashing `Loading`, deduplicated `MoreTab` refreshes, added `XpBreakdownDialog`, `44dp` shield hit targets, interactive `ActivityHeatmapCard` (tap-to-inspect + `M/W/F` labels + outlined check-in cells), clickable `NextMilestonesCard`, `MilestoneSection` empty state, Level-Up banner, and `NEW` badge indicators (`lastSeenLevel` / `seenBadgeIds`).
+- **Upstream Tracker Reading Dates (`mihon/main` `4bd2bfa62a`, `cb642bce45`)**:
+  - Updated `BaseTracker.setRemoteStatus` and `setRemoteLastChapterRead` to populate missing `finished_reading_date` and `started_reading_date` without overwriting existing dates.
+
+### Verification Results
+- `.\gradlew.bat compileDevReleaseKotlin --console=plain`: **PASSED**.
+- Targeted JVM unit tests (`--no-daemon`):
+  - `:domain:testDebugUnitTest`: `AppUpdateMatchingTest` (2/2), `GetReadingStatsStreakTest` (4/4), `SanctuaryGamificationTest` (4/4) — **10/10 PASSED**.
+  - `:app:testDevDebugUnitTest`: `RecommendsStubSourceTest` (3/3), `BaseTrackerDatesTest` (2/2), `StreakReminderJobTest` (2/2) — **7/7 PASSED**.
+- `.\gradlew.bat assembleDevRelease --build-cache --parallel --quiet --console=plain`: **PASSED** on `2.8.15` (`versionCode = 167`), producing all 5 APKs uploaded and verified on `v2.8.15`.
+
+### Overall Outcome
+- **Closed with `v2.8.15` release link**: `#105`.
+- **Remaining open**: `#88`, `#72`, `#61`.
 
 ## Stable 2.8.14 published — December 29
 
