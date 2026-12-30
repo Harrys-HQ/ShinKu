@@ -35,6 +35,8 @@ class DownloadProvider(
     private val downloadsDir: UniFile?
         get() = storageManager.getDownloadsDirectory()
 
+    internal fun findRootDirOrNull(): UniFile? = downloadsDir
+
     /**
      * Returns the download directory for a manga. For internal use only.
      *

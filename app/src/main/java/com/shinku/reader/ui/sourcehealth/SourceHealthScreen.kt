@@ -1,5 +1,7 @@
 package com.shinku.reader.ui.sourcehealth
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,6 +23,7 @@ import androidx.compose.ui.platform.LocalContext
 import cafe.adriel.voyager.core.model.rememberScreenModel
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
+import com.shinku.reader.BuildConfig
 import com.shinku.reader.data.library.RepoHealthScanJob
 import com.shinku.reader.i18n.MR
 import com.shinku.reader.presentation.components.AppBar
@@ -34,8 +37,11 @@ import com.shinku.reader.presentation.more.sourcehealth.SourceHealthScreenState
 import com.shinku.reader.presentation.more.sourcehealth.SourceHealthSort
 import com.shinku.reader.presentation.util.Screen
 import com.shinku.reader.ui.diagnostics.AppDiagnosticsScreen
+import com.shinku.reader.util.system.toast
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class SourceHealthScreen : Screen() {
 
@@ -49,6 +55,22 @@ class SourceHealthScreen : Screen() {
         val state by screenModel.state.collectAsState()
 
         val pagerState = rememberPagerState { 2 }
+        val exportLauncher = rememberLauncherForActivityResult(
+            ActivityResultContracts.CreateDocument("application/json"),
+        ) { uri ->
+            if (uri == null) return@rememberLauncherForActivityResult
+            scope.launch {
+                val ok = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val json = screenModel.buildExportJsonReport(BuildConfig.VERSION_NAME)
+                        context.contentResolver.openOutputStream(uri)?.use { out ->
+                            out.write(json.toByteArray(Charsets.UTF_8))
+                        } ?: error("Unable to open output stream")
+                    }.isSuccess
+                }
+                context.toast(if (ok) "Exported source health JSON report" else "Failed to export report")
+            }
+        }
 
         Scaffold(
             topBar = { scrollBehavior ->
@@ -82,6 +104,10 @@ class SourceHealthScreen : Screen() {
                                 AppBar.OverflowAction(
                                     title = "Sort by Name",
                                     onClick = { screenModel.setSortMode(SourceHealthSort.Name) },
+                                ),
+                                AppBar.OverflowAction(
+                                    title = "Export JSON Report",
+                                    onClick = { exportLauncher.launch("shinku-source-health-report.json") },
                                 ),
                             ),
                         )

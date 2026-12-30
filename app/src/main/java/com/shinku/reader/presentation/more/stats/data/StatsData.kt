@@ -24,6 +24,7 @@ sealed interface StatsData {
         val trackedTitleCount: Int,
         val meanScore: Double,
         val trackerCount: Int,
+        val ratingDistribution: com.shinku.reader.domain.track.model.RatingDistribution? = null,
     ) : StatsData
 
     // SY -->

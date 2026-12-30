@@ -269,18 +269,18 @@ class PanelDetectorTest {
         drawBottomPanel(732, 1080)
 
         val rtl = PanelDetector.detectFromPixels(pixels, width, height, isRtl = true)
-        assertEquals(4, rtl.size)
+        assertEquals(2, rtl.size)
         assertEquals(0f, rtl[0].top)
         assertEquals(821f, rtl[0].bottom)
-        assertEquals(732f, rtl[1].left)
-        assertEquals(366f, rtl[2].left)
-        assertEquals(0f, rtl[3].left)
+        assertEquals(843f, rtl[1].top)
+        assertEquals(975f, rtl[1].bottom)
 
         val ltr = PanelDetector.detectFromPixels(pixels, width, height, isRtl = false)
-        assertEquals(4, ltr.size)
-        assertEquals(0f, ltr[1].left)
-        assertEquals(366f, ltr[2].left)
-        assertEquals(732f, ltr[3].left)
+        assertEquals(2, ltr.size)
+        assertEquals(0f, ltr[0].top)
+        assertEquals(821f, ltr[0].bottom)
+        assertEquals(843f, ltr[1].top)
+        assertEquals(975f, ltr[1].bottom)
     }
 
     @Test
@@ -353,18 +353,44 @@ class PanelDetectorTest {
         }
 
         val rtl = PanelDetector.detectFromPixels(pixels, width, height, isRtl = true)
-        assertEquals(4, rtl.size)
+        assertEquals(2, rtl.size)
         assertEquals(PanelDetector.PanelBounds(0f, 0f, 1080f, 821f), rtl[0])
-        assertEquals(PanelDetector.PanelBounds(695f, 843f, 1080f, 975f), rtl[1])
-        assertEquals(PanelDetector.PanelBounds(354f, 843f, 691f, 975f), rtl[2])
-        assertEquals(PanelDetector.PanelBounds(0f, 843f, 349f, 975f), rtl[3])
+        assertEquals(PanelDetector.PanelBounds(0f, 843f, 1080f, 975f), rtl[1])
 
         val ltr = PanelDetector.detectFromPixels(pixels, width, height, isRtl = false)
-        assertEquals(4, ltr.size)
+        assertEquals(2, ltr.size)
         assertEquals(PanelDetector.PanelBounds(0f, 0f, 1080f, 821f), ltr[0])
-        assertEquals(PanelDetector.PanelBounds(0f, 843f, 349f, 975f), ltr[1])
-        assertEquals(PanelDetector.PanelBounds(354f, 843f, 691f, 975f), ltr[2])
-        assertEquals(PanelDetector.PanelBounds(695f, 843f, 1080f, 975f), ltr[3])
+        assertEquals(PanelDetector.PanelBounds(0f, 843f, 1080f, 975f), ltr[1])
+    }
+
+    @Test
+    fun `detectFromPixels splits source-sliced horizontal strip Page 6 (1080x689) into 3 vertical panels`() {
+        val width = 1080
+        val height = 689
+        val white = 0xFFFFFFFF.toInt()
+        val black = 0xFF000000.toInt()
+        val gray = 0xFF999999.toInt()
+        val pixels = IntArray(width * height) { white }
+
+        for (y in 0 until height) {
+            for (x in 0 until width) {
+                if (x in 349 until 354 || x in 691 until 695) continue
+                val isBorder = y >= height - 4 || x < 3 || x == 346 || x == 356 || x == 688 || x == 697 || x >= width - 3
+                pixels[y * width + x] = if (isBorder) black else gray
+            }
+        }
+
+        val rtl = PanelDetector.detectFromPixels(pixels, width, height, isRtl = true)
+        assertEquals(3, rtl.size)
+        assertEquals(PanelDetector.PanelBounds(695f, 0f, 1080f, 689f), rtl[0])
+        assertEquals(PanelDetector.PanelBounds(354f, 0f, 691f, 689f), rtl[1])
+        assertEquals(PanelDetector.PanelBounds(0f, 0f, 349f, 689f), rtl[2])
+
+        val ltr = PanelDetector.detectFromPixels(pixels, width, height, isRtl = false)
+        assertEquals(3, ltr.size)
+        assertEquals(PanelDetector.PanelBounds(0f, 0f, 349f, 689f), ltr[0])
+        assertEquals(PanelDetector.PanelBounds(354f, 0f, 691f, 689f), ltr[1])
+        assertEquals(PanelDetector.PanelBounds(695f, 0f, 1080f, 689f), ltr[2])
     }
 
     @Test

@@ -2,6 +2,7 @@ package com.shinku.reader.data.diagnostics
 
 import com.shinku.reader.domain.diagnostics.DiagnosticRunEvent
 import com.shinku.reader.domain.diagnostics.RepositoryHealthCheck
+import com.shinku.reader.domain.diagnostics.SourceHealthHistoryEntry
 import com.shinku.reader.domain.source.model.DiagnosticPhase
 import com.shinku.reader.domain.source.model.SourceProbeOutcome
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -39,6 +40,9 @@ class DiagnosticsStore {
     private val _recentEvents = MutableStateFlow<List<DiagnosticRunEvent>>(emptyList())
     val recentEvents: StateFlow<List<DiagnosticRunEvent>> = _recentEvents.asStateFlow()
 
+    private val _sourceProbeHistory = MutableStateFlow<Map<Long, List<SourceHealthHistoryEntry>>>(emptyMap())
+    val sourceProbeHistory: StateFlow<Map<Long, List<SourceHealthHistoryEntry>>> = _sourceProbeHistory.asStateFlow()
+
     fun newCorrelationId(): String = "diag-${UUID.randomUUID().toString().take(8)}"
 
     @Synchronized
@@ -75,7 +79,7 @@ class DiagnosticsStore {
         if (!state.isRunning || state.correlationId != outcome.correlationId) return
         val updatedMap = state.perSourceStatus + (sourceId to outcome)
         _liveScanState.value = state.copy(completedCount = updatedMap.size, perSourceStatus = updatedMap)
-        recordSourceProbe(sourceName, outcome)
+        recordSourceProbe(sourceId, sourceName, outcome)
     }
 
     fun recordSourceProbe(sourceName: String, outcome: SourceProbeOutcome) {
@@ -91,6 +95,21 @@ class DiagnosticsStore {
                 summary = if (outcome.isSuccess) "OK" else outcome.category.name,
             ),
         )
+    }
+
+    fun recordSourceProbe(sourceId: Long, sourceName: String, outcome: SourceProbeOutcome) {
+        val entry = SourceHealthHistoryEntry(
+            timestampMs = System.currentTimeMillis(),
+            isSuccess = outcome.isSuccess,
+            category = outcome.category.name,
+            statusCode = outcome.statusCode,
+            latencyMs = outcome.latencyMs,
+        )
+        _sourceProbeHistory.update { current ->
+            val updated = (listOf(entry) + current[sourceId].orEmpty()).take(MAX_HISTORY_PER_SOURCE)
+            current + (sourceId to updated)
+        }
+        recordSourceProbe(sourceName, outcome)
     }
 
     @Synchronized
@@ -136,9 +155,11 @@ class DiagnosticsStore {
         if (!_liveScanState.value.isRunning) _liveScanState.value = LiveHealthScanState()
         _repoHealthChecks.value = emptyMap()
         _recentEvents.value = emptyList()
+        _sourceProbeHistory.value = emptyMap()
     }
 
     private companion object {
         const val MAX_RECENT_EVENTS = 200
+        const val MAX_HISTORY_PER_SOURCE = 20
     }
 }

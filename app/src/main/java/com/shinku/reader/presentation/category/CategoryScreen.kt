@@ -13,9 +13,14 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.SelectAll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -34,9 +39,12 @@ import com.shinku.reader.presentation.core.components.material.topSmallPaddingVa
 import com.shinku.reader.presentation.core.i18n.stringResource
 import com.shinku.reader.presentation.core.util.plus
 import com.shinku.reader.ui.category.CategoryScreenState
+import com.shinku.reader.ui.category.CategorySortMode
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableMap
+import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentSetOf
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
@@ -50,31 +58,85 @@ fun CategoryScreen(
     navigateUp: () -> Unit,
     onClickSetParent: (Category) -> Unit = {},
     onClickSmartCategorizer: () -> Unit = {},
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
+    onSort: (CategorySortMode) -> Unit = {},
+    onToggleSelect: (Long) -> Unit = {},
+    onSelectAll: () -> Unit = {},
+    onClearSelection: () -> Unit = {},
+    onBulkDelete: () -> Unit = {},
 ) {
     val lazyListState = rememberLazyListState()
+    val selectionMode = state.selectedIds.isNotEmpty()
     Scaffold(
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         topBar = { scrollBehavior ->
-            AppBar(
-                title = stringResource(MR.strings.categories),
-                navigateUp = navigateUp,
-                actions = {
-                    AppBarActions(
-                        persistentListOf(
-                            AppBar.Action(
-                                title = stringResource(MR.strings.pref_smart_categorizer),
-                                icon = Icons.Outlined.AutoAwesome,
-                                onClick = onClickSmartCategorizer,
+            if (selectionMode) {
+                AppBar(
+                    title = "${state.selectedIds.size} selected",
+                    navigateUp = onClearSelection,
+                    navigationIcon = Icons.Outlined.Close,
+                    actions = {
+                        AppBarActions(
+                            persistentListOf(
+                                AppBar.Action(
+                                    title = stringResource(MR.strings.action_select_all),
+                                    icon = Icons.Outlined.SelectAll,
+                                    onClick = onSelectAll,
+                                ),
+                                AppBar.Action(
+                                    title = stringResource(MR.strings.action_delete),
+                                    icon = Icons.Outlined.Delete,
+                                    onClick = onBulkDelete,
+                                ),
                             ),
-                        ),
-                    )
-                },
-                scrollBehavior = scrollBehavior,
-            )
+                        )
+                    },
+                    scrollBehavior = scrollBehavior,
+                )
+            } else {
+                AppBar(
+                    title = stringResource(MR.strings.categories),
+                    navigateUp = navigateUp,
+                    actions = {
+                        AppBarActions(
+                            persistentListOf(
+                                AppBar.Action(
+                                    title = stringResource(MR.strings.pref_smart_categorizer),
+                                    icon = Icons.Outlined.AutoAwesome,
+                                    onClick = onClickSmartCategorizer,
+                                ),
+                                AppBar.OverflowAction(
+                                    title = "Sort A–Z",
+                                    onClick = { onSort(CategorySortMode.NAME_ASC) },
+                                ),
+                                AppBar.OverflowAction(
+                                    title = "Sort Z–A",
+                                    onClick = { onSort(CategorySortMode.NAME_DESC) },
+                                ),
+                                AppBar.OverflowAction(
+                                    title = "Sort by newest",
+                                    onClick = { onSort(CategorySortMode.NEWEST_FIRST) },
+                                ),
+                                AppBar.OverflowAction(
+                                    title = "Sort by oldest",
+                                    onClick = { onSort(CategorySortMode.OLDEST_FIRST) },
+                                ),
+                                AppBar.OverflowAction(
+                                    title = stringResource(MR.strings.action_select_all),
+                                    onClick = onSelectAll,
+                                ),
+                            ),
+                        )
+                    },
+                    scrollBehavior = scrollBehavior,
+                )
+            }
         },
     ) { paddingValues ->
         CategoryContent(
             categories = state.categories,
             titleCounts = state.titleCounts,
+            selectedIds = state.selectedIds,
             onClickCreate = onClickCreate,
             lazyListState = lazyListState,
             paddingValues = paddingValues,
@@ -82,6 +144,7 @@ fun CategoryScreen(
             onClickDelete = onClickDelete,
             onChangeOrder = onChangeOrder,
             onClickSetParent = onClickSetParent,
+            onToggleSelect = onToggleSelect,
         )
     }
 }
@@ -90,6 +153,7 @@ fun CategoryScreen(
 private fun CategoryContent(
     categories: ImmutableList<Category>,
     titleCounts: ImmutableMap<Long, Long>,
+    selectedIds: ImmutableSet<Long> = persistentSetOf(),
     onClickCreate: () -> Unit,
     lazyListState: LazyListState,
     paddingValues: PaddingValues,
@@ -97,6 +161,7 @@ private fun CategoryContent(
     onClickDelete: (Category) -> Unit,
     onChangeOrder: (Category, Int) -> Unit,
     onClickSetParent: (Category) -> Unit,
+    onToggleSelect: (Long) -> Unit,
 ) {
     val categoriesState = remember { categories.toMutableStateList() }
     val names = remember(categories) { categories.associate { it.id to it.name } }
@@ -152,6 +217,10 @@ private fun CategoryContent(
                     onDelete = { onClickDelete(category) },
                     parentName = names[category.parentId],
                     onSetParent = { onClickSetParent(category) },
+                    isSelected = category.id in selectedIds,
+                    selectionMode = selectedIds.isNotEmpty(),
+                    onToggleSelect = { onToggleSelect(category.id) },
+                    onLongClick = { onToggleSelect(category.id) },
                 )
             }
         }

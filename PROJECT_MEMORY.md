@@ -1,10 +1,48 @@
 # ShinKu project memory
 
-Last updated: 2026-12-29. Latest stable release: `2.8.15` (`167`). Latest preview release: `2.8.16-preview.1` (`168`). Baseline review commit: `19121ebce1`.
+Last updated: 2026-12-30. Latest stable release: `2.8.15` (`167`). Latest preview release: `2.8.16-preview.2` (`169`). Baseline review commit: `19121ebce1`.
 
 ## Owner standing preference — Detailed memory & review summaries
 
 - Always record detailed output of **changes made, approach/rationale, verification results, and overall outcome** in `PROJECT_MEMORY.md` (and in session summaries) so the owner can review alignment and confirm everything is on the right track before release.
+
+## Preview 2.8.16-preview.2 published — December 30
+
+- Published [ShinKu 2.8.16-preview.2](https://github.com/Harrys-HQ/ShinKu/releases/tag/v2.8.16-preview.2) (`versionCode = 169`) as a GitHub pre-release from `origin/main` with all five `devRelease` APKs (`arm64-v8a`, `armeabi-v7a`, `universal`, `x86`, `x86_64`); stable `docs/version.json` remains `2.8.15` (`167`).
+
+### Changes & Approach
+- **`#106` — Split Panels regression on Page 5 & Page 6 (`PanelDetector.kt`)**:
+  - Kept shallow horizontal strips (`regionHeight < ctx.height * 0.18f` on portrait/square pages) intact in `findVerticalGutter` so Page 5's cut-off `13.5%` bottom strip stays as one readable subpage (`5 (2/2)`) instead of 3 thin slivers.
+  - Relaxed the landscape early-return from `height < width * 0.8f` to `height < width * 0.45f` and updated `findBackgroundColor` to detect white interior gutters even when outer panel borders are black, enabling Page 6 (`1080×689`) to split cleanly into 3 vertical panels.
+- **`#115` — Pre-flight storage check (`DownloadStorageGuard.kt`, `DownloadProvider.kt`, `Downloader.kt`)**:
+  - Added a 200 MB free-space reserve gate (`StatFs.availableBytes`, fail-open when unavailable on SAF URIs) checked in `Downloader.start()` and `Downloader.downloadChapter()`.
+- **`#120` — Category tools (`CategorySortHelper.kt`, `CategoryScreenModel.kt`, `CategoryScreen.kt`, `CategoryListItem.kt`)**:
+  - Added one-tap category sorting (`A–Z`, `Z–A`, `Newest`, `Oldest`) preserving parent-child grouping, plus multi-select bulk delete with confirmation and Snackbar **Undo** (restoring categories, parent links, and manga-category memberships).
+- **`#113` — Source health history & exportable JSON report (`SourceHealthReportExporter.kt`, `DiagnosticsStore.kt`, `SourceHealthScreenModel.kt`, `SourceHealthScreen.kt`)**:
+  - Added bounded per-source probe history (last 20 entries) and a redacted JSON export via `ActivityResultContracts.CreateDocument`.
+- **`#109` — Unified rating distribution (`RatingDistribution.kt`, `RatingDistributionCard.kt`, `StatsData.kt`, `StatsScreenModel.kt`, `StatsScreenContent.kt`)**:
+  - Added normalized 10-point tracker score histogram (`1..10`) with Mean, Median, and explicit no-score count on the Statistics Insights tab.
+
+### Verification Results
+- `.\gradlew.bat compileDevReleaseKotlin --console=plain`: **PASSED**.
+- `.\gradlew.bat :domain:testDebugUnitTest --tests "com.shinku.reader.domain.diagnostics.SourceHealthReportExporterTest" --tests "com.shinku.reader.domain.track.model.RatingDistributionCalculatorTest" --no-daemon --console=plain`: **4/4 PASSED**.
+- `.\gradlew.bat :app:testDevDebugUnitTest --tests "com.shinku.reader.util.image.PanelDetectorTest" --tests "com.shinku.reader.ui.reader.SplitPanelsLogicTest" --tests "com.shinku.reader.data.download.DownloadStorageGuardTest" --tests "com.shinku.reader.ui.category.CategorySortHelperTest" --no-daemon --console=plain`: **19/19 PASSED** (`PanelDetectorTest` 13/13, `DownloadStorageGuardTest` 4/4, `CategorySortHelperTest` 2/2).
+- `.\gradlew.bat assembleDevRelease --build-cache --parallel --quiet --console=plain`: **PASSED** on `2.8.16-preview.2` (`versionCode = 169`), producing all 5 APKs.
+
+### Overall Outcome
+- Commented on `#106` (kept open for reporter verification); closed `#115`, `#120`, `#113`, and `#109` with `v2.8.16-preview.2` release links.
+
+## GitHub issue triage — December 30
+
+- Reviewed all **41** open issues (`#61`, `#72`, `#88`, `#106`, and Alex's new `#107`–`#143` batch), created the `planned` label (`0e8a16`), checked for duplicates and codebase overlap, and finalized triage:
+  - **24 remain open** (all labeled):
+    - `#106` (`bug`) — active Split Panels regression on `v2.8.16-preview.1` (`angeousta`).
+    - `#61` (`enhancement`, `needs info`) — Kototoro & Usagi export, pending confirmed Usagi schema.
+    - **22 `enhancement` + `planned`**: `#72`, `#88`, `#107`, `#108`, `#109`, `#112`, `#113`, `#114`, `#115`, `#116`, `#118`, `#119`, `#120`, `#123`, `#124`, `#125`, `#127`, `#132`, `#136`, `#138`, `#141`, `#142`.
+  - **17 closed as `not planned`** with explanations:
+    - Duplicate: `#110` (`wontfix`, `duplicate` — narrowed re-filing of declined `#97`).
+    - Already implemented / invalid premise: `#140` (`invalid` — `flashOnPageChange` and E-Ink auto-enable already exist in `ReaderPreferences.kt` / `ReaderActivity.kt`), `#143` (`wontfix`, `invalid` — `eu.kanade.tachiyomi.source.online` are `DelegatedHttpSource` metadata wrappers, not standalone built-in catalogue sites).
+    - Out of scope / not planned (`wontfix`): `#111`, `#117`, `#121`, `#122`, `#126`, `#128`, `#129`, `#130`, `#131`, `#133`, `#134`, `#135`, `#137`, `#139`.
 
 ## Preview 2.8.16-preview.1 published — December 29
 

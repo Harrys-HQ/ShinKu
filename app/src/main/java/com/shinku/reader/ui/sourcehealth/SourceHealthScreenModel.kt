@@ -8,6 +8,7 @@ import com.shinku.reader.data.diagnostics.DiagnosticsStore
 import com.shinku.reader.data.diagnostics.SourceHealthProber
 import com.shinku.reader.domain.diagnostics.DiagnosticRedactor
 import com.shinku.reader.domain.diagnostics.ExtensionLoadIssue
+import com.shinku.reader.domain.diagnostics.SourceHealthReportExporter
 import com.shinku.reader.domain.source.interactor.GetSourceHealth
 import com.shinku.reader.domain.source.interactor.UpdateSourceHealth
 import com.shinku.reader.domain.source.service.SourceManager
@@ -243,7 +244,7 @@ class SourceHealthScreenModel(
                     correlationId = correlationId,
                 )
                 updateSourceHealth.await(sourceId, outcome)
-                diagnosticsStore.recordSourceProbe(sourceName, outcome)
+                diagnosticsStore.recordSourceProbe(sourceId, sourceName, outcome)
             } catch (e: CancellationException) {
                 throw e
             } finally {
@@ -252,5 +253,17 @@ class SourceHealthScreenModel(
             }
         }
         singleProbeJobs[sourceId] = job
+    }
+
+    fun buildExportJsonReport(appVersion: String): String {
+        val currentState = state.value as? SourceHealthScreenState.Success
+        val items = currentState?.installedList.orEmpty()
+        return SourceHealthReportExporter.buildJsonReport(
+            appVersion = appVersion,
+            sources = items.map { it.source.name to it.health },
+            sourceIds = items.map { it.source.id },
+            historyBySource = diagnosticsStore.sourceProbeHistory.value,
+            repoChecks = currentState?.repoChecks.orEmpty(),
+        )
     }
 }

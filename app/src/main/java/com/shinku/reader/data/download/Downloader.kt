@@ -149,13 +149,23 @@ class Downloader(
         }
 
         val pending = queueState.value.filter { it.status != Download.State.DOWNLOADED }
+        if (pending.isEmpty()) {
+            return false
+        }
+
+        val storageCheck = DownloadStorageGuard.checkDownloadDirectory(context, provider.findRootDirOrNull())
+        if (!storageCheck.allowed) {
+            notifier.onWarning("Insufficient storage space (at least 200 MB free required).")
+            return false
+        }
+
         pending.forEach { if (it.status != Download.State.QUEUE) it.status = Download.State.QUEUE }
 
         isPaused = false
 
         launchDownloaderJob()
 
-        return pending.isNotEmpty()
+        return true
     }
 
     /**
@@ -348,6 +358,12 @@ class Downloader(
      * @param download the chapter to be downloaded.
      */
     private suspend fun downloadChapter(download: Download) {
+        val storageCheck = DownloadStorageGuard.checkDownloadDirectory(context, provider.findRootDirOrNull())
+        if (!storageCheck.allowed) {
+            stop("Insufficient storage space: at least 200 MB free space is required to download chapters.")
+            return
+        }
+
         val mangaDir =
             provider.getMangaDir(/* SY --> */ download.manga.ogTitle /* SY <-- */, download.source).getOrElse { e ->
                 download.status = Download.State.ERROR

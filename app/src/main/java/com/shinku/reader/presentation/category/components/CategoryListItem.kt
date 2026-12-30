@@ -1,8 +1,9 @@
 package com.shinku.reader.presentation.category.components
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,6 +13,7 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DragHandle
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -39,6 +41,7 @@ import com.shinku.reader.presentation.core.theme.SanctuaryShapes
 import com.shinku.reader.presentation.core.theme.sanctuaryShadow
 import sh.calvin.reorderable.ReorderableCollectionItemScope
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ReorderableCollectionItemScope.CategoryListItem(
     category: Category,
@@ -48,6 +51,10 @@ fun ReorderableCollectionItemScope.CategoryListItem(
     parentName: String?,
     onSetParent: () -> Unit,
     modifier: Modifier = Modifier,
+    isSelected: Boolean = false,
+    selectionMode: Boolean = false,
+    onToggleSelect: () -> Unit = {},
+    onLongClick: () -> Unit = {},
 ) {
     Surface(
         modifier = modifier
@@ -56,17 +63,28 @@ fun ReorderableCollectionItemScope.CategoryListItem(
                 shape = SanctuaryShapes.deckCard,
             )
             .border(
-                border = SanctuaryBrushes.subtleBorder(),
+                border = if (isSelected) {
+                    androidx.compose.foundation.BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
+                } else {
+                    SanctuaryBrushes.subtleBorder()
+                },
                 shape = SanctuaryShapes.deckCard,
             ),
         shape = SanctuaryShapes.deckCard,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        color = if (isSelected) {
+            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerLow
+        },
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(SanctuaryBrushes.cardHorizontalGradient())
-                .clickable(onClick = onRename)
+                .combinedClickable(
+                    onClick = { if (selectionMode) onToggleSelect() else onRename() },
+                    onLongClick = onLongClick,
+                )
                 .padding(vertical = MaterialTheme.padding.small)
                 .padding(
                     start = MaterialTheme.padding.small,
@@ -74,14 +92,22 @@ fun ReorderableCollectionItemScope.CategoryListItem(
                 ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(
-                imageVector = Icons.Outlined.DragHandle,
-                contentDescription = stringResource(MR.strings.category_reorder, category.name),
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier
-                    .padding(MaterialTheme.padding.medium)
-                    .draggableHandle(),
-            )
+            if (selectionMode) {
+                Checkbox(
+                    checked = isSelected,
+                    onCheckedChange = { onToggleSelect() },
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                )
+            } else {
+                Icon(
+                    imageVector = Icons.Outlined.DragHandle,
+                    contentDescription = stringResource(MR.strings.category_reorder, category.name),
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .padding(MaterialTheme.padding.medium)
+                        .draggableHandle(),
+                )
+            }
             Column(Modifier.weight(1f)) {
                 Text(category.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 if (parentName != null) {

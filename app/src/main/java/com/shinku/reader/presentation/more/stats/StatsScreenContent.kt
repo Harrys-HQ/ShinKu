@@ -53,6 +53,7 @@ import com.shinku.reader.presentation.more.stats.components.CircadianAndVelocity
 import com.shinku.reader.presentation.more.stats.components.DailySanctuaryQuestsCard
 import com.shinku.reader.presentation.more.stats.components.GenreAndAuthorAffinityPanel
 import com.shinku.reader.presentation.more.stats.components.NextMilestonesCard
+import com.shinku.reader.presentation.more.stats.components.RatingDistributionCard
 import com.shinku.reader.presentation.more.stats.components.SanctuaryBentoOverview
 import com.shinku.reader.presentation.more.stats.components.SanctuaryShareCardDialog
 import com.shinku.reader.presentation.util.toDurationString
@@ -272,6 +273,11 @@ fun StatsScreenContent(
                         }
                         SanctuaryStatsTab.INSIGHTS -> {
                             ActivityHeatmapCard(dailyHistory = state.timeStats.dailyHistory)
+                            state.trackers.ratingDistribution?.let { distribution ->
+                                if (distribution.scoredTitleCount > 0 || distribution.unscoredTitleCount > 0) {
+                                    RatingDistributionCard(distribution = distribution)
+                                }
+                            }
                             CircadianAndVelocityPanel(
                                 timeStats = state.timeStats,
                                 velocity = state.velocity,

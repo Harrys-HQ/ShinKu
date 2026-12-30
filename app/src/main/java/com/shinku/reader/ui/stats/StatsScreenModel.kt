@@ -75,6 +75,13 @@ class StatsScreenModel(
                 val scoredMangaTrackerMap = getScoredMangaTrackMap(mangaTrackMap)
 
                 val meanScore = getTrackMeanScore(scoredMangaTrackerMap)
+                val perTitleScores = scoredMangaTrackerMap.values.map { tracks ->
+                    tracks.map(::get10PointScore).average()
+                }
+                val ratingDistribution = com.shinku.reader.domain.track.model.RatingDistributionCalculator.calculate(
+                    normalizedScoresPerTitle = perTitleScores,
+                    totalLibraryTitles = distinctLibraryManga.size,
+                )
 
                 val overviewStatData = StatsData.Overview(
                     libraryMangaCount = distinctLibraryManga.size,
@@ -100,6 +107,7 @@ class StatsScreenModel(
                     trackedTitleCount = mangaTrackMap.count { it.value.isNotEmpty() },
                     meanScore = meanScore,
                     trackerCount = loggedInTrackers.size,
+                    ratingDistribution = ratingDistribution,
                 )
 
                 // SY -->

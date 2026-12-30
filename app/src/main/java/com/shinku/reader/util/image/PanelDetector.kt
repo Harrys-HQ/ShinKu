@@ -74,7 +74,7 @@ class PanelDetector {
             val content = findContentBounds(ctx, 0, 0, width, height)
                 ?: return listOf(PanelBounds(0f, 0f, width.toFloat(), height.toFloat()))
 
-            if (height < width * 0.8f) {
+            if (height < width * 0.45f) {
                 return listOf(content)
             }
 
@@ -122,7 +122,17 @@ class PanelDetector {
             if (nearWhite * 2 >= samples.size) return WHITE_COLOR
 
             val nearBlack = samples.count { isColorMatch(it, BLACK_COLOR) }
-            if (nearBlack * 2 >= samples.size) return BLACK_COLOR
+            if (nearBlack * 2 >= samples.size) {
+                val maxNoise = maxOf(3, width / 100)
+                val hasWhiteHorizontalGutter = (0 until height step 4).count { y ->
+                    isCleanColorRow(pixels, y * width, width, WHITE_COLOR, maxNoise)
+                } >= 4
+                val maxColNoise = maxOf(3, height / 100)
+                val hasWhiteVerticalGutter = (0 until width step 4).count { x ->
+                    isCleanColorColumn(pixels, x, width, height, WHITE_COLOR, maxColNoise)
+                } >= 1
+                return if (hasWhiteHorizontalGutter || hasWhiteVerticalGutter) WHITE_COLOR else BLACK_COLOR
+            }
 
             // Check if any single sample has >= 50% of samples matching it (e.g. cream/off-white paper scans)
             // Only accept bright paper or dark flashback tones; mid-gray screentone edges are not gutters.
@@ -173,6 +183,28 @@ class PanelDetector {
             var totalNonMatch = 0
             for (x in 0 until width) {
                 if (!isColorMatch(pixels[rowOffset + x], targetColor)) {
+                    consecutiveNonMatch++
+                    totalNonMatch++
+                    if (consecutiveNonMatch >= 2 || totalNonMatch > maxNoise) return false
+                } else {
+                    consecutiveNonMatch = 0
+                }
+            }
+            return true
+        }
+
+        private fun isCleanColorColumn(
+            pixels: IntArray,
+            x: Int,
+            width: Int,
+            height: Int,
+            targetColor: Int,
+            maxNoise: Int,
+        ): Boolean {
+            var consecutiveNonMatch = 0
+            var totalNonMatch = 0
+            for (y in 0 until height) {
+                if (!isColorMatch(pixels[y * width + x], targetColor)) {
                     consecutiveNonMatch++
                     totalNonMatch++
                     if (consecutiveNonMatch >= 2 || totalNonMatch > maxNoise) return false
@@ -332,6 +364,12 @@ class PanelDetector {
             right: Float,
             bottom: Float,
         ): Pair<Float, Float>? {
+            val regionWidth = right - left
+            val regionHeight = bottom - top
+            if (ctx.height >= ctx.width * 0.8f && regionHeight < ctx.height * 0.18f) {
+                return null
+            }
+
             val start = (left + ctx.minPanelWidth).toInt()
             val end = (right - ctx.minPanelWidth).toInt()
             if (start >= end) return null
@@ -376,8 +414,6 @@ class PanelDetector {
                 return bestGutter.first.toFloat() to bestGutter.second.toFloat()
             }
 
-            val regionWidth = right - left
-            val regionHeight = bottom - top
             if (regionWidth >= ctx.minPanelWidth * 2 + ctx.minVerticalGutter &&
                 regionWidth >= regionHeight * 0.85f
             ) {
