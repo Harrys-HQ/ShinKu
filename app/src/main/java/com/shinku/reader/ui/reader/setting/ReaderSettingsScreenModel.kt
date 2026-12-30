@@ -17,6 +17,7 @@ class ReaderSettingsScreenModel(
     val onChangeOrientation: (ReaderOrientation) -> Unit,
     val preferences: ReaderPreferences = Injekt.get(),
     val shinkuPreferences: com.shinku.reader.exh.source.ShinKuPreferences = Injekt.get(),
+    val perMangaSettingsStore: PerMangaReaderSettingsStore = Injekt.get(),
 ) : ScreenModel {
 
     val viewerFlow = readerState
@@ -28,4 +29,29 @@ class ReaderSettingsScreenModel(
         .map { it.manga }
         .distinctUntilChanged()
         .stateIn(ioCoroutineScope, SharingStarted.Lazily, null)
+
+    val perMangaSettingsFlow = readerState
+        .map { it.perMangaSettings }
+        .distinctUntilChanged()
+        .stateIn(ioCoroutineScope, SharingStarted.Lazily, com.shinku.reader.domain.reader.PerMangaReaderSettings())
+
+    fun setPerMangaCropBorders(override: com.shinku.reader.domain.reader.TriStateOverride) {
+        val mangaId = mangaFlow.value?.id ?: return
+        perMangaSettingsStore.update(mangaId) { it.copy(cropBorders = override) }
+    }
+
+    fun setPerMangaBlueLightFilter(override: com.shinku.reader.domain.reader.TriStateOverride) {
+        val mangaId = mangaFlow.value?.id ?: return
+        perMangaSettingsStore.update(mangaId) { it.copy(blueLightFilter = override) }
+    }
+
+    fun setPerMangaUpscaling(override: com.shinku.reader.domain.reader.UpscalingLevel?) {
+        val mangaId = mangaFlow.value?.id ?: return
+        perMangaSettingsStore.update(mangaId) { it.copy(upscalingOverride = override) }
+    }
+
+    fun resetPerMangaSettings() {
+        val mangaId = mangaFlow.value?.id ?: return
+        perMangaSettingsStore.reset(mangaId)
+    }
 }

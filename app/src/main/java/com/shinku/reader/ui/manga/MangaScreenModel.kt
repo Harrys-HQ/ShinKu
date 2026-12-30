@@ -208,6 +208,7 @@ class MangaScreenModel(
     private val mangaRepository: MangaRepository = Injekt.get(),
     private val filterChaptersForDownload: FilterChaptersForDownload = Injekt.get(),
     private val shinkuPreferences: com.shinku.reader.exh.source.ShinKuPreferences = Injekt.get(),
+    private val bookmarkColorStore: com.shinku.reader.data.chapter.ChapterBookmarkColorStore = Injekt.get(),
     private val syncPreferences: com.shinku.reader.domain.sync.SyncPreferences = Injekt.get(),
     private val geminiVibeSearch: com.shinku.reader.domain.source.interactor.GeminiVibeSearch = Injekt.get(),
     private val getSimilarManga: com.shinku.reader.domain.ai.interactor.GetSimilarManga = Injekt.get(),
@@ -1305,6 +1306,7 @@ class MangaScreenModel(
                 downloadState = downloadState,
                 downloadProgress = activeDownload?.progress ?: 0,
                 selected = chapter.id in selectedChapterIds,
+                bookmarkColor = bookmarkColorStore.get(chapter.id),
                 // SY -->
                 sourceName = source?.getNameForMangaInfo(enabledLanguages = enabledLanguages),
                 showScanlator = !isExhManga,
@@ -1613,11 +1615,47 @@ class MangaScreenModel(
      * @param chapters the list of chapters to bookmark.
      */
     fun bookmarkChapters(chapters: List<Chapter>, bookmarked: Boolean) {
+        if (!bookmarked) {
+            bookmarkColorStore.setAll(chapters.map { it.id }, com.shinku.reader.domain.chapter.model.BookmarkColor.DEFAULT)
+        }
         screenModelScope.launchIO {
             chapters
                 .filterNot { it.bookmark == bookmarked }
                 .map { ChapterUpdate(id = it.id, bookmark = bookmarked) }
                 .let { updateChapter.awaitAll(it) }
+        }
+        toggleAllSelection(false)
+    }
+
+    fun setBookmarkColorFilter(color: com.shinku.reader.domain.chapter.model.BookmarkColor?) {
+        updateSuccessState { it.copy(selectedBookmarkColor = color) }
+    }
+
+    fun setChaptersBookmarkColor(
+        chapters: List<Chapter>,
+        color: com.shinku.reader.domain.chapter.model.BookmarkColor,
+    ) {
+        bookmarkColorStore.setAll(chapters.map { it.id }, color)
+        screenModelScope.launchIO {
+            chapters
+                .filterNot { it.bookmark }
+                .map { ChapterUpdate(id = it.id, bookmark = true) }
+                .let { if (it.isNotEmpty()) updateChapter.awaitAll(it) }
+            updateSuccessState { state ->
+                val targetIds = chapters.map { it.id }.toHashSet()
+                state.copy(
+                    chapters = state.chapters.map { item ->
+                        if (item.id in targetIds) {
+                            item.copy(
+                                chapter = item.chapter.copy(bookmark = true),
+                                bookmarkColor = color,
+                            )
+                        } else {
+                            item
+                        }
+                    },
+                )
+            }
         }
         toggleAllSelection(false)
     }
@@ -2205,6 +2243,7 @@ class MangaScreenModel(
             val showMergeWithAnother: Boolean,
             val pagePreviewsState: PagePreviewState,
             val alwaysShowReadingProgress: Boolean,
+            val selectedBookmarkColor: com.shinku.reader.domain.chapter.model.BookmarkColor? = null,
             val previewsRowCount: Int,
             val showVibeButton: Boolean = false,
             val backdropBlurEnabled: Boolean = false,
@@ -2269,6 +2308,13 @@ class MangaScreenModel(
                 return asSequence()
                     .filter { (chapter) -> applyFilter(unreadFilter) { !chapter.read } }
                     .filter { (chapter) -> applyFilter(bookmarkedFilter) { chapter.bookmark } }
+                    .filter { item ->
+                        if (bookmarkedFilter == TriState.ENABLED_IS && selectedBookmarkColor != null) {
+                            item.bookmarkColor == selectedBookmarkColor
+                        } else {
+                            true
+                        }
+                    }
                     .filter { applyFilter(downloadedFilter) { it.isDownloaded || isLocalManga } }
                     .sortedWith { (chapter1), (chapter2) -> getChapterSort(manga).invoke(chapter1, chapter2) }
             }
@@ -2368,6 +2414,7 @@ sealed class ChapterList {
         val downloadState: Download.State,
         val downloadProgress: Int,
         val selected: Boolean = false,
+        val bookmarkColor: com.shinku.reader.domain.chapter.model.BookmarkColor = com.shinku.reader.domain.chapter.model.BookmarkColor.DEFAULT,
         // SY -->
         val sourceName: String?,
         val showScanlator: Boolean,

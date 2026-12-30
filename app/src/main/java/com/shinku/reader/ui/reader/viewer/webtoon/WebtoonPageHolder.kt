@@ -213,8 +213,8 @@ class WebtoonPageHolder(
                         zoomDuration = viewer.config.doubleTapAnimDuration,
                         minimumScaleType = SubsamplingScaleImageView.SCALE_TYPE_FIT_WIDTH,
                         cropBorders =
-                        (viewer.config.imageCropBorders && viewer.isContinuous) ||
-                            (viewer.config.continuousCropBorders && !viewer.isContinuous),
+                        (viewer.config.effectiveCropBorders && viewer.isContinuous) ||
+                            (viewer.config.effectiveContinuousCropBorders && !viewer.isContinuous),
                     ),
                 )
                 removeErrorLayout()

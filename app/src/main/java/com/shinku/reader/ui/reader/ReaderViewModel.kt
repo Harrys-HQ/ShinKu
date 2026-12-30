@@ -180,6 +180,7 @@ class ReaderViewModel(
     private val mlKitTranslationInteractor: com.shinku.reader.domain.source.interactor.MlKitTranslationInteractor = Injekt.get(),
     private val aiEngineRegistry: com.shinku.reader.domain.ai.AiEngineRegistry = Injekt.get(),
     private val chapterCache: com.shinku.reader.data.cache.ChapterCache = Injekt.get(),
+    private val perMangaSettingsStore: com.shinku.reader.ui.reader.setting.PerMangaReaderSettingsStore = Injekt.get(),
     // SY <--
 ) : ViewModel() {
 
@@ -400,6 +401,7 @@ class ReaderViewModel(
     }
 
     override fun onCleared() {
+        perMangaSettingsStore.activeReaderMangaId = null
         atmosphericAudioManager.stop()
         val currentChapters = state.value.viewerChapters
         if (currentChapters != null) {
@@ -460,10 +462,20 @@ class ReaderViewModel(
                     }
                     val relativeTime = uiPreferences.relativeTime().get()
                     val autoScrollFreq = readerPreferences.autoscrollInterval().get()
+                    perMangaSettingsStore.activeReaderMangaId = manga.id
+                    val savedPerManga = perMangaSettingsStore.get(manga.id)
+                    perMangaSettingsStore.allSettings
+                        .onEach { all ->
+                            val updated = all[manga.id] ?: com.shinku.reader.domain.reader.PerMangaReaderSettings()
+                            mutableState.update { it.copy(perMangaSettings = updated) }
+                        }
+                        .launchIn(viewModelScope)
                     // SY <--
                     mutableState.update {
                         it.copy(
                             manga = manga,
+                            brightnessOverlayValue = savedPerManga.brightnessOverlay ?: it.brightnessOverlayValue,
+                            perMangaSettings = savedPerManga,
                             /* SY --> */
                             meta = metadata,
                             mergedManga = mergedManga,
@@ -485,7 +497,7 @@ class ReaderViewModel(
 
                     val context = app
                     // val source = sourceManager.getOrStub(manga.source)
-                    loader = ChapterLoader(
+                    val loader = ChapterLoader(
                         context = context,
                         downloadManager = downloadManager,
                         downloadProvider = downloadProvider,
@@ -583,11 +595,11 @@ class ReaderViewModel(
         val nextChapter = chapters.nextChapter ?: return
         nextChapterPreloadJob?.cancel()
         nextChapterPreloadJob = viewModelScope.launch(Dispatchers.IO) {
-            if (!canLoadAhead()) return@launch
+            if (!readerPreferences.backgroundNextChapterPrefetch().get() || !canLoadAhead()) return@launch
             val current = chapters.currChapter
-            // Only online pages load in the background; other loaders load a page once it's shown
+            // Only wait for the first few pages so current-page bandwidth isn't starved
             if (current.pageLoader is HttpPageLoader) {
-                current.pages.orEmpty().forEach { page ->
+                current.pages.orEmpty().take(3).forEach { page ->
                     page.statusFlow.first { it == Page.State.Ready || it is Page.State.Error }
                 }
             }
@@ -1251,6 +1263,43 @@ class ReaderViewModel(
         mutableState.update { it.copy(dialog = Dialog.ChapterList) }
     }
 
+    fun getSiblingScanlatorUploads(): List<ReaderChapter> {
+        val current = state.value.currentChapter ?: return emptyList()
+        return ScanlatorSwitchHelper.findSiblingUploads(current, chapterList)
+    }
+
+    fun openScanlatorSwitchDialog() {
+        mutableState.update { it.copy(dialog = Dialog.ScanlatorSwitch) }
+    }
+
+    fun switchScanlatorUpload(targetChapterId: Long) {
+        viewModelScope.launchIO {
+            val loader = loader ?: return@launchIO
+            val target = chapterList.firstOrNull { it.chapter.id == targetChapterId } ?: return@launchIO
+            val currentIndex = state.value.currentPage.coerceAtLeast(0)
+            val currentTotal = state.value.totalPages.coerceAtLeast(1)
+            mutableState.update { it.copy(isLoadingAdjacentChapter = true, dialog = null) }
+            try {
+                withIOContext {
+                    loadChapter(loader, target, page = currentIndex)
+                }
+                val targetTotal = target.pages?.size ?: currentTotal
+                val mapped = ScanlatorSwitchHelper.mapPageIndex(currentIndex, currentTotal, targetTotal)
+                val targetPage = target.pages?.getOrNull(mapped)
+                if (mapped != currentIndex && targetPage != null) {
+                    withUIContext {
+                        state.value.viewer?.moveToPage(targetPage)
+                    }
+                }
+            } catch (e: Throwable) {
+                if (e is CancellationException) throw e
+                logcat(LogPriority.ERROR, e)
+            } finally {
+                mutableState.update { it.copy(isLoadingAdjacentChapter = false) }
+            }
+        }
+    }
+
     fun setDoublePages(doublePages: Boolean) {
         mutableState.update { it.copy(doublePages = doublePages) }
     }
@@ -1531,6 +1580,9 @@ class ReaderViewModel(
 
     fun setBrightnessOverlayValue(value: Int) {
         mutableState.update { it.copy(brightnessOverlayValue = value) }
+        manga?.id?.let { id ->
+            perMangaSettingsStore.update(id) { it.copy(brightnessOverlay = value) }
+        }
     }
 
     /**
@@ -2990,6 +3042,8 @@ class ReaderViewModel(
         val dialog: Dialog? = null,
         val menuVisible: Boolean = false,
         @IntRange(from = -100, to = 100) val brightnessOverlayValue: Int = 0,
+        val perMangaSettings: com.shinku.reader.domain.reader.PerMangaReaderSettings =
+            com.shinku.reader.domain.reader.PerMangaReaderSettings(),
 
         // SY -->
         val currentPageText: String = "",
@@ -3033,6 +3087,7 @@ class ReaderViewModel(
 
         // SY -->
         data object ChapterList : Dialog
+        data object ScanlatorSwitch : Dialog
         // SY <--
 
         data class PageActions(

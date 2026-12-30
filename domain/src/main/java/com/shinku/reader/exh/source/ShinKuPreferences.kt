@@ -2,6 +2,7 @@ package com.shinku.reader.exh.source
 
 import com.shinku.reader.core.common.preference.Preference
 import com.shinku.reader.core.common.preference.PreferenceStore
+import com.shinku.reader.core.common.preference.getEnum
 import com.shinku.reader.domain.manga.model.IgnoredDuplicatePair
 import com.shinku.reader.domain.manga.model.Manga
 
@@ -40,6 +41,11 @@ class ShinKuPreferences(
     fun predictiveLoading() = preferenceStore.getBoolean("pref_predictive_loading", false)
 
     fun aiUpscaling() = preferenceStore.getBoolean("pref_ai_upscaling", false)
+
+    fun aiUpscalingLevel() = preferenceStore.getEnum(
+        "pref_ai_upscaling_level",
+        com.shinku.reader.domain.reader.UpscalingLevel.BALANCED,
+    )
 
     fun adaptiveNightRead() = preferenceStore.getBoolean("pref_adaptive_night_read", false)
 

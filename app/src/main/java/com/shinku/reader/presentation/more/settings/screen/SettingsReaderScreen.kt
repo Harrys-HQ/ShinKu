@@ -1,5 +1,7 @@
 package com.shinku.reader.presentation.more.settings.screen
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,10 +21,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -40,7 +45,13 @@ import com.shinku.reader.ui.reader.setting.ReaderOrientation
 import com.shinku.reader.ui.reader.setting.ReaderPreferences
 import com.shinku.reader.ui.reader.setting.ReadingMode
 import com.shinku.reader.ui.reader.viewer.pager.PagerConfig
+import com.shinku.reader.util.image.AiPanelModelManager
+import com.shinku.reader.util.image.AiPanelModelState
 import com.shinku.reader.util.system.hasDisplayCutout
+import com.shinku.reader.util.system.toast
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toImmutableMap
@@ -325,9 +336,89 @@ object SettingsReaderScreen : SearchableSettings {
                         true
                     },
                 ),
+                run {
+                    val context = LocalContext.current
+                    val scope = rememberCoroutineScope()
+                    val splitPanelsEnabled by readerPreferences.splitPanels().collectAsState()
+                    val modelManager = remember(context) { AiPanelModelManager(context) }
+                    val modelStatus by modelManager.status.collectAsState()
+                    val importLauncher = rememberLauncherForActivityResult(
+                        ActivityResultContracts.OpenDocument(),
+                    ) { uri ->
+                        if (uri == null) return@rememberLauncherForActivityResult
+                        scope.launch {
+                            val result = withContext(Dispatchers.IO) {
+                                context.contentResolver.openInputStream(uri)?.use { stream ->
+                                    modelManager.importModel(stream)
+                                } ?: Result.failure(IllegalStateException("Unable to open selected file"))
+                            }
+                            if (result.isSuccess) {
+                                context.toast("AI panel model imported")
+                            } else {
+                                context.toast(result.exceptionOrNull()?.message ?: "Invalid TFLite model")
+                            }
+                        }
+                    }
+
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = readerPreferences.splitPanelsAiMode(),
+                        title = "AI panel detection (Beta)",
+                        subtitle = "Use an on-device LiteRT model when installed; falls back to heuristics automatically",
+                        enabled = splitPanelsEnabled,
+                    )
+                },
+                run {
+                    val context = LocalContext.current
+                    val scope = rememberCoroutineScope()
+                    val modelManager = remember(context) { AiPanelModelManager(context) }
+                    val modelStatus by modelManager.status.collectAsState()
+                    val importLauncher = rememberLauncherForActivityResult(
+                        ActivityResultContracts.OpenDocument(),
+                    ) { uri ->
+                        if (uri == null) return@rememberLauncherForActivityResult
+                        scope.launch {
+                            val result = withContext(Dispatchers.IO) {
+                                context.contentResolver.openInputStream(uri)?.use { stream ->
+                                    modelManager.importModel(stream)
+                                } ?: Result.failure(IllegalStateException("Unable to open selected file"))
+                            }
+                            if (result.isSuccess) {
+                                context.toast("AI panel model imported")
+                            } else {
+                                context.toast(result.exceptionOrNull()?.message ?: "Invalid TFLite model")
+                            }
+                        }
+                    }
+                    val subtitle = when (modelStatus.state) {
+                        AiPanelModelState.READY -> {
+                            val sizeMb = modelStatus.sizeBytes / (1024f * 1024f)
+                            String.format(java.util.Locale.ENGLISH, "Installed (%.1f MB, offline) — tap to remove", sizeMb)
+                        }
+                        AiPanelModelState.DOWNLOADING -> "Downloading model..."
+                        AiPanelModelState.ERROR -> modelStatus.errorMessage ?: "Not installed — tap to import .tflite model"
+                        AiPanelModelState.NOT_DOWNLOADED -> "Not installed — tap to import a .tflite model"
+                    }
+                    Preference.PreferenceItem.TextPreference(
+                        title = "AI panel model",
+                        subtitle = subtitle,
+                        onClick = {
+                            if (modelStatus.state == AiPanelModelState.READY) {
+                                modelManager.deleteModel()
+                                context.toast("AI panel model removed")
+                            } else {
+                                importLauncher.launch(arrayOf("*/*"))
+                            }
+                        },
+                    )
+                },
                 Preference.PreferenceItem.SwitchPreference(
                     preference = readerPreferences.cropBorders(),
                     title = stringResource(MR.strings.pref_crop_borders),
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = readerPreferences.backgroundNextChapterPrefetch(),
+                    title = "Background next-chapter prefetch",
+                    subtitle = "Resolve and preload the next chapter while reading",
                 ),
                 // SY -->
                 Preference.PreferenceItem.SwitchPreference(

@@ -29,6 +29,15 @@ class WebtoonConfig(
     var imageCropBorders = false
         private set
 
+    var cropBordersOverride: com.shinku.reader.domain.reader.TriStateOverride =
+        com.shinku.reader.domain.reader.TriStateOverride.GLOBAL
+
+    val effectiveCropBorders: Boolean
+        get() = cropBordersOverride.resolve(imageCropBorders)
+
+    val effectiveContinuousCropBorders: Boolean
+        get() = cropBordersOverride.resolve(continuousCropBorders)
+
     var zoomOutDisabled = false
         private set
 

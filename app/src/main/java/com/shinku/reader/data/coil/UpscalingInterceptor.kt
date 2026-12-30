@@ -3,6 +3,7 @@ package com.shinku.reader.data.coil
 import android.graphics.Bitmap
 import android.graphics.Matrix
 import android.os.Build
+import android.util.LruCache
 import coil3.BitmapImage
 import coil3.asImage
 import coil3.intercept.Interceptor
@@ -11,16 +12,36 @@ import coil3.request.SuccessResult
 import com.shinku.reader.domain.manga.model.Manga
 import com.shinku.reader.domain.manga.model.MangaCover
 import com.shinku.reader.domain.manga.model.PagePreview
+import com.shinku.reader.domain.reader.UpscalingLevel
 import com.shinku.reader.exh.source.ShinKuPreferences
+import com.shinku.reader.ui.reader.setting.PerMangaReaderSettingsStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
+import kotlin.math.roundToInt
 
 class UpscalingInterceptor : Interceptor {
+
+    private val cache = object : LruCache<String, Bitmap>(24 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: Bitmap): Int {
+            return value.allocationByteCount.coerceAtLeast(1)
+        }
+    }
+
     override suspend fun intercept(chain: Interceptor.Chain): ImageResult {
-        // Fast paths: Skip if global preference is disabled or request is not marked for reader upscaling
-        if (!Injekt.get<ShinKuPreferences>().aiUpscaling().get()) {
+        val shinkuPreferences = Injekt.get<ShinKuPreferences>()
+        val perMangaStore = Injekt.get<PerMangaReaderSettingsStore>()
+        val activeMangaId = perMangaStore.activeReaderMangaId
+        val perMangaOverride = activeMangaId?.let { perMangaStore.get(it).upscalingOverride }
+
+        val level = perMangaOverride ?: if (shinkuPreferences.aiUpscaling().get()) {
+            shinkuPreferences.aiUpscalingLevel().get()
+        } else {
+            UpscalingLevel.OFF
+        }
+
+        if (level == UpscalingLevel.OFF) {
             return chain.proceed()
         }
 
@@ -45,8 +66,16 @@ class UpscalingInterceptor : Interceptor {
                 bitmap.height in 100..<1500 &&
                 maxOf(bitmap.width, bitmap.height) < 1800
             ) {
+                val cacheKey = "${request.data}:${level.name}:${bitmap.width}x${bitmap.height}"
+                val cached = cache.get(cacheKey)
+                if (cached != null && !cached.isRecycled) {
+                    return result.copy(image = cached.asImage())
+                }
                 val upscaledBitmap = withContext(Dispatchers.Default) {
-                    upscale(bitmap)
+                    upscale(bitmap, level)
+                }
+                if (upscaledBitmap != bitmap && !upscaledBitmap.isRecycled) {
+                    cache.put(cacheKey, upscaledBitmap)
                 }
                 return result.copy(image = upscaledBitmap.asImage())
             }
@@ -55,9 +84,9 @@ class UpscalingInterceptor : Interceptor {
         return result
     }
 
-    private fun upscale(bitmap: Bitmap): Bitmap {
+    private fun upscale(bitmap: Bitmap, level: UpscalingLevel): Bitmap {
         val maxDim = maxOf(bitmap.width, bitmap.height).coerceAtLeast(1)
-        val scale = (2048f / maxDim.toFloat()).coerceIn(1.25f, 2.0f)
+        val scale = (level.maxTargetPx.toFloat() / maxDim.toFloat()).coerceIn(1.25f, 2.25f)
         val matrix = Matrix().apply {
             postScale(scale, scale)
         }
@@ -85,7 +114,7 @@ class UpscalingInterceptor : Interceptor {
                 matrix,
                 true,
             )
-            val sharpened = applyUnsharpMask(scaled)
+            val sharpened = applyUnsharpMask(scaled, level.sharpenWeight)
             if (scaled != softwareBitmap && scaled != sharpened) {
                 scaled.recycle()
             }
@@ -102,10 +131,10 @@ class UpscalingInterceptor : Interceptor {
      * Memory-safe 3x3 Unsharp Mask using a 3-row rolling scanline buffer (~32 KB total)
      * instead of allocating two full-frame IntArray(width * height) buffers (~62 MB).
      */
-    private fun applyUnsharpMask(src: Bitmap): Bitmap {
+    private fun applyUnsharpMask(src: Bitmap, weight: Float): Bitmap {
         val width = src.width
         val height = src.height
-        if (width < 3 || height < 3) return src
+        if (width < 3 || height < 3 || weight <= 0f) return src
 
         val dest = Bitmap.createBitmap(width, height, src.config ?: Bitmap.Config.ARGB_8888)
 
@@ -134,25 +163,29 @@ class UpscalingInterceptor : Interceptor {
                 val c12 = rowCurr[x + 1] // Right
                 val c22 = rowNext[x]     // Bottom
 
-                val r = ((c11 shr 16 and 0xFF) * 5) -
+                val cR = (c11 shr 16) and 0xFF
+                val cG = (c11 shr 8) and 0xFF
+                val cB = c11 and 0xFF
+
+                val lapR = (cR * 4) -
                     (c00 shr 16 and 0xFF) -
                     (c10 shr 16 and 0xFF) -
                     (c12 shr 16 and 0xFF) -
                     (c22 shr 16 and 0xFF)
-                val g = ((c11 shr 8 and 0xFF) * 5) -
+                val lapG = (cG * 4) -
                     (c00 shr 8 and 0xFF) -
                     (c10 shr 8 and 0xFF) -
                     (c12 shr 8 and 0xFF) -
                     (c22 shr 8 and 0xFF)
-                val b = ((c11 and 0xFF) * 5) -
+                val lapB = (cB * 4) -
                     (c00 and 0xFF) -
                     (c10 and 0xFF) -
                     (c12 and 0xFF) -
                     (c22 and 0xFF)
 
-                val nr = r.coerceIn(0, 255)
-                val ng = g.coerceIn(0, 255)
-                val nb = b.coerceIn(0, 255)
+                val nr = (cR + (lapR * weight).roundToInt()).coerceIn(0, 255)
+                val ng = (cG + (lapG * weight).roundToInt()).coerceIn(0, 255)
+                val nb = (cB + (lapB * weight).roundToInt()).coerceIn(0, 255)
                 val alpha = (c11 ushr 24) and 0xFF
 
                 outRow[x] = (alpha shl 24) or (nr shl 16) or (ng shl 8) or nb

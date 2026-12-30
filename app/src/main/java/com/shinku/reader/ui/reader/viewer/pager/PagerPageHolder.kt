@@ -210,7 +210,7 @@ class PagerPageHolder(
                     Config(
                         zoomDuration = viewer.config.doubleTapAnimDuration,
                         minimumScaleType = viewer.config.imageScaleType,
-                        cropBorders = viewer.config.imageCropBorders,
+                        cropBorders = viewer.config.effectiveCropBorders,
                         zoomStartPosition = viewer.config.imageZoomType,
                         landscapeZoom = viewer.config.landscapeZoom && !viewer.config.splitPanels,
                     ),
@@ -233,12 +233,13 @@ class PagerPageHolder(
             return imageSource
         }
 
+        val modeTag = if (viewer.config.splitPanelsAiMode) "ai" else "h"
         if (page is InsertPage && page.panelRect != null) {
             val rect = page.panelRect
             val key = ReaderTransformCache.buildKey(
                 chapterId = page.chapter.chapter.id,
                 pageIndex = page.index,
-                transformTag = "panel:${page.panelIndex}:${rect.left.toInt()},${rect.top.toInt()},${rect.right.toInt()},${rect.bottom.toInt()}",
+                transformTag = "panel:$modeTag:${page.panelIndex}:${rect.left.toInt()},${rect.top.toInt()},${rect.right.toInt()},${rect.bottom.toInt()}",
             )
             viewer.transformCache.get(key)?.let {
                 imageSource.close()
@@ -256,7 +257,11 @@ class PagerPageHolder(
 
         val bitmap = ImageUtil.decodeSampledBitmap(imageSource.peek()) ?: return imageSource
         return try {
-            val panels = PanelDetector().detect(bitmap, isRtl = viewer is R2LPagerViewer)
+            val panels = viewer.panelDetectionEngine.detect(
+                bitmap = bitmap,
+                isRtl = viewer is R2LPagerViewer,
+                useAi = viewer.config.splitPanelsAiMode,
+            )
             if (panels.size <= 1) {
                 imageSource
             } else {
@@ -273,7 +278,7 @@ class PagerPageHolder(
                 val key = ReaderTransformCache.buildKey(
                     chapterId = page.chapter.chapter.id,
                     pageIndex = page.index,
-                    transformTag = "panel:0:${first.left.toInt()},${first.top.toInt()},${first.right.toInt()},${first.bottom.toInt()}",
+                    transformTag = "panel:$modeTag:0:${first.left.toInt()},${first.top.toInt()},${first.right.toInt()},${first.bottom.toInt()}",
                 )
                 viewer.transformCache.get(key)?.let {
                     imageSource.close()
@@ -427,7 +432,7 @@ class PagerPageHolder(
             !ImageUtil.isAnimatedAndSupported(imageSource) &&
             ImageUtil.isWideImage(imageSource) &&
             viewer.config.centerMarginType and PagerConfig.CenterMarginType.WIDE_PAGE_CENTER_MARGIN > 0 &&
-            !viewer.config.imageCropBorders
+            !viewer.config.effectiveCropBorders
         ) {
             val key = ReaderTransformCache.buildKey(
                 chapterId = page.chapter.chapter.id,
@@ -455,7 +460,7 @@ class PagerPageHolder(
 
     private fun calculateCenterMargin(height: Int, height2: Int): Int {
         return if (viewer.config.centerMarginType and PagerConfig.CenterMarginType.DOUBLE_PAGE_CENTER_MARGIN > 0 &&
-            !viewer.config.imageCropBorders
+            !viewer.config.effectiveCropBorders
         ) {
             96 / (this.height.coerceAtLeast(1) / max(height, height2).coerceAtLeast(1)).coerceAtLeast(1)
         } else {
@@ -502,7 +507,7 @@ class PagerPageHolder(
         val sideMargin = if ((viewer.config.centerMarginType and PagerConfig.CenterMarginType.DOUBLE_PAGE_CENTER_MARGIN) >
             0 &&
             viewer.config.doublePages &&
-            !viewer.config.imageCropBorders
+            !viewer.config.effectiveCropBorders
         ) {
             48
         } else {

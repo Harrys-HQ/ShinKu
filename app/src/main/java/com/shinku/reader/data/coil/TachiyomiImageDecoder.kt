@@ -179,42 +179,36 @@ class TachiyomiImageDecoder(private val resources: ImageSource, private val opti
         val srcWidth = decoder.width
         val srcHeight = decoder.height
         val viewWidth = options.size.widthPx(options.scale) { srcWidth }
-        val sampleSize = DecodeUtils.calculateInSampleSize(
+        val tilePlan = BandTilePlanner.plan(
             srcWidth = srcWidth,
             srcHeight = srcHeight,
             dstWidth = viewWidth,
-            dstHeight = options.size.heightPx(options.scale) { srcHeight },
-            scale = options.scale,
+            stripBytes = STRIP_BYTES,
+            maxPageBytes = MAX_PAGE_BYTES,
+            maxStripWidth = MAX_STRIP_WIDTH,
         )
-
-        val fullBitmap = decoder.decode(sampleSize = sampleSize)
-        decoder.recycle()
-        check(fullBitmap != null) { "Failed to decode image" }
-
-        val stripRows = (STRIP_BYTES / (fullBitmap.width * 4)).coerceAtLeast(1)
-        if (fullBitmap.height <= stripRows) {
-            return@withPermit DecodeResult(
-                image = StripsImage(listOf(fullBitmap)),
-                isSampled = sampleSize > 1,
-            )
-        }
 
         val strips = mutableListOf<Bitmap>()
         try {
-            for (top in 0 until fullBitmap.height step stripRows) {
-                val rows = min(stripRows, fullBitmap.height - top)
-                strips.add(Bitmap.createBitmap(fullBitmap, 0, top, fullBitmap.width, rows))
+            for (band in tilePlan.bandHeights) {
+                val region = Rect(0, band.first, srcWidth, band.last + 1)
+                val strip = decoder.decode(region, tilePlan.sampleSize)
+                if (strip != null) {
+                    strips.add(strip)
+                }
             }
         } catch (t: Throwable) {
             strips.forEach { it.recycle() }
             throw t
         } finally {
-            fullBitmap.recycle()
+            decoder.recycle()
         }
+
+        check(strips.isNotEmpty()) { "Failed to decode image" }
 
         DecodeResult(
             image = StripsImage(strips),
-            isSampled = sampleSize > 1,
+            isSampled = tilePlan.sampleSize > 1,
         )
     }
 

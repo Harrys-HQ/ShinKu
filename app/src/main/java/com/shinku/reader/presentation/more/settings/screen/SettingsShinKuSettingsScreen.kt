@@ -207,6 +207,22 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
                     title = "Enhanced scaling",
                     subtitle = "Sharper upscaled pages; may be slower on older devices",
                 ),
+                Preference.PreferenceItem.ListPreference(
+                    preference = shinkuPreferences.aiUpscalingLevel(),
+                    entries = com.shinku.reader.domain.reader.UpscalingLevel.entries
+                        .filter { it != com.shinku.reader.domain.reader.UpscalingLevel.OFF }
+                        .associateWith {
+                            when (it) {
+                                com.shinku.reader.domain.reader.UpscalingLevel.FAST -> "Fast (1600px)"
+                                com.shinku.reader.domain.reader.UpscalingLevel.BALANCED -> "Balanced (2048px)"
+                                com.shinku.reader.domain.reader.UpscalingLevel.HIGH -> "High (2560px)"
+                                com.shinku.reader.domain.reader.UpscalingLevel.OFF -> "Off"
+                            }
+                        }
+                        .toImmutableMap(),
+                    title = "Scaling quality level",
+                    enabled = shinkuPreferences.aiUpscaling().get(),
+                ),
                 Preference.PreferenceItem.SwitchPreference(
                     preference = shinkuPreferences.predictiveLoading(),
                     icon = Icons.Outlined.Layers,

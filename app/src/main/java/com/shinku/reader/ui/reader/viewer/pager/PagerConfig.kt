@@ -37,6 +37,8 @@ class PagerConfig(
 
     var splitPanels = false
 
+    var splitPanelsAiMode = false
+
     var splitPanelsChangedListener: ((Boolean) -> Unit)? = null
 
     var reloadChapterListener: ((Boolean) -> Unit)? = null
@@ -49,6 +51,12 @@ class PagerConfig(
 
     var imageCropBorders = false
         private set
+
+    var cropBordersOverride: com.shinku.reader.domain.reader.TriStateOverride =
+        com.shinku.reader.domain.reader.TriStateOverride.GLOBAL
+
+    val effectiveCropBorders: Boolean
+        get() = cropBordersOverride.resolve(imageCropBorders)
 
     var navigateToPan = false
         private set
@@ -154,6 +162,18 @@ class PagerConfig(
                     }
                     reloadChapterListener?.invoke(doublePages)
                     splitPanelsChangedListener?.invoke(it)
+                },
+            )
+
+        readerPreferences.splitPanelsAiMode()
+            .register(
+                { splitPanelsAiMode = it },
+                {
+                    if (splitPanels) {
+                        imagePropertyChangedListener?.invoke()
+                        reloadChapterListener?.invoke(doublePages)
+                        splitPanelsChangedListener?.invoke(splitPanels)
+                    }
                 },
             )
 

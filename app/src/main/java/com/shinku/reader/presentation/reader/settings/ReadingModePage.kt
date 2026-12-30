@@ -1,6 +1,7 @@
 package com.shinku.reader.presentation.reader.settings
 
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -9,6 +10,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import com.shinku.reader.domain.manga.model.readerOrientation
 import com.shinku.reader.domain.manga.model.readingMode
 import com.shinku.reader.ui.reader.setting.ReaderOrientation
@@ -135,10 +138,60 @@ private fun ColumnScope.PagerViewerSettings(screenModel: ReaderSettingsScreenMod
         pref = screenModel.preferences.splitPanels(),
     )
 
+    if (splitPanels) {
+        CheckboxItem(
+            label = "AI panel detection (Beta)",
+            pref = screenModel.preferences.splitPanelsAiMode(),
+        )
+    }
+
     CheckboxItem(
         label = stringResource(MR.strings.pref_crop_borders),
         pref = screenModel.preferences.cropBorders(),
     )
+
+    val perMangaSettings by screenModel.perMangaSettingsFlow.collectAsState()
+    HeadingItem(MR.strings.pref_category_reader)
+    SettingsChipRow(MR.strings.pref_crop_borders) {
+        com.shinku.reader.domain.reader.TriStateOverride.entries.map { mode ->
+            FilterChip(
+                selected = perMangaSettings.cropBorders == mode,
+                onClick = { screenModel.setPerMangaCropBorders(mode) },
+                label = { Text(mode.name.lowercase().replaceFirstChar { it.uppercase() }) },
+            )
+        }
+    }
+    SettingsChipRow(MR.strings.pref_blue_light_filter) {
+        com.shinku.reader.domain.reader.TriStateOverride.entries.map { mode ->
+            FilterChip(
+                selected = perMangaSettings.blueLightFilter == mode,
+                onClick = { screenModel.setPerMangaBlueLightFilter(mode) },
+                label = { Text(mode.name.lowercase().replaceFirstChar { it.uppercase() }) },
+            )
+        }
+    }
+    SettingsChipRow(MR.strings.pref_image_scale_type) {
+        FilterChip(
+            selected = perMangaSettings.upscalingOverride == null,
+            onClick = { screenModel.setPerMangaUpscaling(null) },
+            label = { Text("Global") },
+        )
+        com.shinku.reader.domain.reader.UpscalingLevel.entries.map { level ->
+            FilterChip(
+                selected = perMangaSettings.upscalingOverride == level,
+                onClick = { screenModel.setPerMangaUpscaling(level) },
+                label = { Text(level.name.lowercase().replaceFirstChar { it.uppercase() }) },
+            )
+        }
+    }
+    if (!perMangaSettings.isEmpty()) {
+        androidx.compose.material3.TextButton(
+            onClick = { screenModel.resetPerMangaSettings() },
+            modifier = Modifier.padding(horizontal = 16.dp),
+        ) {
+            Text("Reset series overrides")
+        }
+    }
 
     CheckboxItem(
         label = stringResource(MR.strings.pref_landscape_zoom),

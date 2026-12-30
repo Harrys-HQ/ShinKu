@@ -20,6 +20,7 @@ import com.shinku.reader.ui.reader.model.ReaderItem
 import com.shinku.reader.ui.reader.model.ReaderPage
 import com.shinku.reader.ui.reader.model.ViewerChapters
 import com.shinku.reader.ui.reader.viewer.ReaderTransformCache
+import com.shinku.reader.util.image.PanelDetectionEngine
 import com.shinku.reader.ui.reader.viewer.Viewer
 import com.shinku.reader.ui.reader.viewer.ViewerNavigation.NavigationRegion
 import kotlinx.coroutines.MainScope
@@ -38,6 +39,8 @@ abstract class PagerViewer(val activity: ReaderActivity) : Viewer {
     val scope = MainScope()
 
     val transformCache = ReaderTransformCache()
+
+    val panelDetectionEngine = PanelDetectionEngine(activity.applicationContext)
 
     /**
      * View pager used by this viewer. It's abstract to implement L2R, R2L and vertical pagers on
@@ -169,6 +172,7 @@ abstract class PagerViewer(val activity: ReaderActivity) : Viewer {
         super.destroy()
         scope.cancel()
         transformCache.clear()
+        panelDetectionEngine.close()
         pager.clearOnPageChangeListeners()
         pager.adapter = null
     }

@@ -41,8 +41,8 @@ android {
 
         setProperty("archivesBaseName", "ShinKu")
 
-        versionCode = 169
-        versionName = "2.8.16-preview.2"
+        versionCode = 170
+        versionName = "2.8.16-preview.3"
 
         buildConfigField("String", "COMMIT_COUNT", "\"${getCommitCount()}\"")
         buildConfigField("String", "COMMIT_SHA", "\"${getGitSha()}\"")
@@ -341,6 +341,7 @@ dependencies {
     implementation(libs.mlkit.text.recognition.korean)
     implementation(libs.mlkit.translate)
     implementation(libs.mediapipe.tasks.text)
+    implementation(libs.litert)
 }
 
 buildscript {

@@ -9,6 +9,8 @@ import com.shinku.reader.domain.ui.UiPreferences
 import com.shinku.reader.core.security.PrivacyPreferences
 import com.shinku.reader.core.security.SecurityPreferences
 import eu.kanade.tachiyomi.network.NetworkPreferences
+import com.shinku.reader.data.chapter.ChapterBookmarkColorStore
+import com.shinku.reader.ui.reader.setting.PerMangaReaderSettingsStore
 import com.shinku.reader.ui.reader.setting.ReaderPreferences
 import com.shinku.reader.util.system.isDevFlavor
 import com.shinku.reader.core.common.preference.AndroidPreferenceStore
@@ -71,6 +73,14 @@ class PreferenceModule(val app: Application) : InjektModule {
 
         addSingletonFactory {
             SyncPreferences(get())
+        }
+
+        addSingletonFactory {
+            ChapterBookmarkColorStore(get())
+        }
+
+        addSingletonFactory {
+            PerMangaReaderSettingsStore(get())
         }
     }
 }

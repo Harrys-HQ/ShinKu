@@ -1,10 +1,39 @@
 # ShinKu project memory
 
-Last updated: 2026-12-30. Latest stable release: `2.8.15` (`167`). Latest preview release: `2.8.16-preview.2` (`169`). Baseline review commit: `19121ebce1`.
+Last updated: 2026-12-30. Latest stable release: `2.8.15` (`167`). Latest preview release: `2.8.16-preview.3` (`170`). Baseline review commit: `19121ebce1`.
 
 ## Owner standing preference — Detailed memory & review summaries
 
 - Always record detailed output of **changes made, approach/rationale, verification results, and overall outcome** in `PROJECT_MEMORY.md` (and in session summaries) so the owner can review alignment and confirm everything is on the right track before release.
+
+## Preview 2.8.16-preview.3 published — December 30
+
+- Published [ShinKu 2.8.16-preview.3](https://github.com/Harrys-HQ/ShinKu/releases/tag/v2.8.16-preview.3) (`versionCode = 170`) as a GitHub pre-release from `origin/main` with all five `devRelease` APKs (`arm64-v8a`: `89,384,218` B, `armeabi-v7a`: `71,065,896` B, `universal`: `263,453,660` B, `x86`: `99,356,832` B, `x86_64`: `97,841,099` B); stable `docs/version.json` remains `2.8.15` (`167`).
+
+### Changes & Approach
+- **On-Device AI Panel Detection (LiteRT)**:
+  - Added `litert = "com.google.ai.edge.litert:litert:1.4.0"` with zero bundled model weights (`+4.14 MB` on `arm64-v8a`), `PanelBoxPostProcessor`, `AiPanelModelManager` (`TFL3` header + SHA-256 verification), `OnDevicePanelDetector`, `PanelDetectionEngine` (automatic fallback to `PanelDetector` heuristics), and Reader Settings `.tflite` import/remove UI.
+- **`#119` — Bookmark colours + combined filtering (`BookmarkColor`, `ChapterBookmarkColorStore`)**:
+  - Added 7 bookmark colors (`Default`, `Red`, `Orange`, `Yellow`, `Green`, `Blue`, `Purple`) with selection color picker, tinted bookmark icons, and combined color chips in `ChapterSettingsDialog` when filtering bookmarked chapters.
+- **`#108` + `#136` — Per-manga reader overrides (`PerMangaReaderSettings`, `PerMangaReaderSettingsStore`)**:
+  - Persisted per-series brightness overlay, crop borders (`GLOBAL`/`ON`/`OFF`, including AVIF/JXL), blue light filter (`GLOBAL`/`ON`/`OFF`), and upscaling override, with live **Series overrides** controls + reset in `ReadingModePage`.
+- **`#116` — Upscaling levels & byte-bounded LRU cache (`UpscalingLevel`, `UpscalingInterceptor`)**:
+  - Added `Fast (1600px)`, `Balanced (2048px)`, and `High (2560px)` presets, per-manga overrides, and a 24 MB `LruCache`.
+- **`#114` — Background next-chapter prefetch (`ReaderPreferences.backgroundNextChapterPrefetch`, `ReaderViewModel`)**:
+  - Preloads the next chapter once the first 3 pages of the current chapter are ready (opt-out in Reader Settings).
+- **`#125` — Switch scanlator upload in-reader (`ScanlatorSwitchHelper`, `ReaderViewModel`, `ReaderAppBars`, `ReaderActivity`)**:
+  - Added in-reader sibling-upload switcher preserving proportional page position.
+- **`#141` — Band-tiled decoding for AVIF/JXL giant strips (`BandTilePlanner`, `TachiyomiImageDecoder`)**:
+  - Decodes AVIF/JXL strips band-by-band via `ImageDecoder.decode(Rect, sampleSize)` so giant webtoon strips never allocate full-frame bitmaps.
+
+### Verification Results
+- `.\gradlew.bat compileDevReleaseKotlin --console=plain`: **PASSED**.
+- `.\gradlew.bat :domain:testDebugUnitTest --tests "com.shinku.reader.domain.reader.PerMangaReaderSettingsTest" --no-daemon --console=plain`: **3/3 PASSED**.
+- `.\gradlew.bat :app:testDevDebugUnitTest --tests "com.shinku.reader.data.chapter.ChapterBookmarkColorStoreTest" --tests "com.shinku.reader.ui.reader.ScanlatorSwitchHelperTest" --tests "com.shinku.reader.data.coil.BandTilePlannerTest" --tests "com.shinku.reader.util.image.PanelBoxPostProcessorTest" --tests "com.shinku.reader.util.image.AiPanelModelManagerTest" --tests "com.shinku.reader.util.image.PanelDetectorTest" --no-daemon --console=plain`: **23/23 PASSED**.
+- `.\gradlew.bat assembleDevRelease --build-cache --parallel --quiet --console=plain`: **PASSED** on `2.8.16-preview.3` (`170`), producing all 5 APKs.
+
+### Overall Outcome
+- Closed `#119`, `#108`, `#136`, `#114`, `#125`, `#116`, and `#141` with `v2.8.16-preview.3` release links. `#106` remains open for reporter verification.
 
 ## Preview 2.8.16-preview.2 published — December 30
 

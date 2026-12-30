@@ -852,6 +852,39 @@ class ReaderActivity : BaseActivity() {
                 )
             }
 
+            is ReaderViewModel.Dialog.ScanlatorSwitch -> {
+                val siblings = remember(state.currentChapter) {
+                    viewModel.getSiblingScanlatorUploads()
+                }
+                androidx.compose.material3.AlertDialog(
+                    onDismissRequest = onDismissRequest,
+                    title = { androidx.compose.material3.Text("Switch scanlator upload") },
+                    text = {
+                        if (siblings.isEmpty()) {
+                            androidx.compose.material3.Text("No alternate uploads found for this chapter.")
+                        } else {
+                            androidx.compose.foundation.layout.Column {
+                                siblings.forEach { sibling ->
+                                    val label = sibling.chapter.scanlator?.takeIf { it.isNotBlank() }
+                                        ?: sibling.chapter.name
+                                    androidx.compose.material3.DropdownMenuItem(
+                                        text = { androidx.compose.material3.Text(label) },
+                                        onClick = {
+                                            sibling.chapter.id?.let { viewModel.switchScanlatorUpload(it) }
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    },
+                    confirmButton = {
+                        androidx.compose.material3.TextButton(onClick = onDismissRequest) {
+                            androidx.compose.material3.Text(stringResource(MR.strings.action_cancel))
+                        }
+                    },
+                )
+            }
+
             is ReaderViewModel.Dialog.ChapterList -> {
                 var chapters by remember {
                     mutableStateOf(viewModel.getChapters().toImmutableList())
@@ -1070,6 +1103,24 @@ class ReaderActivity : BaseActivity() {
 
         val blueLightFilterEnabled by readerPreferences.blueLightFilter().collectAsState()
         val blueLightIntensity by readerPreferences.blueLightFilterIntensity().collectAsState()
+        val effectiveBlueLight = state.perMangaSettings.blueLightFilter.resolve(blueLightFilterEnabled)
+
+        LaunchedEffect(state.perMangaSettings, state.viewer) {
+            when (val viewer = state.viewer) {
+                is com.shinku.reader.ui.reader.viewer.pager.PagerViewer -> {
+                    if (viewer.config.cropBordersOverride != state.perMangaSettings.cropBorders) {
+                        viewer.config.cropBordersOverride = state.perMangaSettings.cropBorders
+                        viewer.config.imagePropertyChangedListener?.invoke()
+                    }
+                }
+                is com.shinku.reader.ui.reader.viewer.webtoon.WebtoonViewer -> {
+                    if (viewer.config.cropBordersOverride != state.perMangaSettings.cropBorders) {
+                        viewer.config.cropBordersOverride = state.perMangaSettings.cropBorders
+                        viewer.config.imagePropertyChangedListener?.invoke()
+                    }
+                }
+            }
+        }
         val colorOverlayEnabled by readerPreferences.colorFilter().collectAsState()
         val colorOverlay by readerPreferences.colorFilterValue().collectAsState()
         val colorOverlayMode by readerPreferences.colorFilterMode().collectAsState()
@@ -1088,7 +1139,7 @@ class ReaderActivity : BaseActivity() {
             brightness = state.brightnessOverlayValue,
             color = colorOverlay.takeIf { colorOverlayEnabled },
             colorBlendMode = colorOverlayBlendMode,
-            blueLightIntensity = if (blueLightFilterEnabled) blueLightIntensity else 0,
+            blueLightIntensity = if (effectiveBlueLight) blueLightIntensity else 0,
         )
 
         if (flashOnPageChange) {
@@ -1204,6 +1255,11 @@ class ReaderActivity : BaseActivity() {
             onClickBoostPageHelp = viewModel::openBoostPageHelp,
             currentPageText = state.currentPageText,
             navBarType = navBarType,
+            onClickSwitchScanlator = if (remember(state.currentChapter) { viewModel.getSiblingScanlatorUploads().isNotEmpty() }) {
+                viewModel::openScanlatorSwitchDialog
+            } else {
+                null
+            },
             enabledButtons = readerBottomButtons,
             currentReadingMode = ReadingMode.fromPreference(
                 viewModel.getMangaReadingMode(resolveDefault = true),

@@ -37,6 +37,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.shinku.reader.data.download.model.Download
+import com.shinku.reader.domain.chapter.model.BookmarkColor
 import com.shinku.reader.domain.library.service.LibraryPreferences
 import com.shinku.reader.i18n.MR
 import com.shinku.reader.presentation.core.components.material.DISABLED_ALPHA
@@ -56,6 +57,7 @@ fun MangaChapterListItem(
     // SY <--
     read: Boolean,
     bookmark: Boolean,
+    bookmarkColor: BookmarkColor = BookmarkColor.DEFAULT,
     selected: Boolean,
     downloadIndicatorEnabled: Boolean,
     downloadStateProvider: () -> Download.State,
@@ -126,7 +128,7 @@ fun MangaChapterListItem(
                             contentDescription = stringResource(MR.strings.action_filter_bookmarked),
                             modifier = Modifier
                                 .sizeIn(maxHeight = with(LocalDensity.current) { textHeight.toDp() - 2.dp }),
-                            tint = MaterialTheme.colorScheme.primary,
+                            tint = bookmarkColorTint(bookmarkColor),
                         )
                     }
                     Text(
@@ -256,3 +258,14 @@ private fun swipeAction(
 }
 
 private val swipeActionThreshold = 56.dp
+
+@Composable
+private fun bookmarkColorTint(color: BookmarkColor): Color = when (color) {
+    BookmarkColor.DEFAULT -> MaterialTheme.colorScheme.primary
+    BookmarkColor.RED -> Color(0xFFE53935)
+    BookmarkColor.ORANGE -> Color(0xFFFB8C00)
+    BookmarkColor.YELLOW -> Color(0xFFFDD835)
+    BookmarkColor.GREEN -> Color(0xFF43A047)
+    BookmarkColor.BLUE -> Color(0xFF1E88E5)
+    BookmarkColor.PURPLE -> Color(0xFF8E24AA)
+}

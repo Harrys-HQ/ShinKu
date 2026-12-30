@@ -118,6 +118,7 @@ fun ReaderAppBars(
     onClickBoostPage: () -> Unit,
     onClickBoostPageHelp: () -> Unit,
     navBarType: NavBarType,
+    onClickSwitchScanlator: (() -> Unit)? = null,
     currentPageText: String,
     enabledButtons: ImmutableSet<String>,
     currentReadingMode: ReadingMode,
@@ -226,6 +227,16 @@ fun ReaderAppBars(
                         chapterTitle = chapterTitle,
                         navigateUp = navigateUp,
                     )
+                    if (onClickSwitchScanlator != null) {
+                        androidx.compose.material3.TextButton(
+                            onClick = onClickSwitchScanlator,
+                            modifier = Modifier
+                                .background(backgroundColor)
+                                .fillMaxWidth(),
+                        ) {
+                            androidx.compose.material3.Text("Switch scanlator upload")
+                        }
+                    }
                     // SY -->
                     ExhUtils(
                         isVisible = isExhToolsVisible,

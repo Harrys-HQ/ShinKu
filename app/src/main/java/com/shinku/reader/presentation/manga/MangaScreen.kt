@@ -175,6 +175,7 @@ fun MangaScreen(
     onMorePreviewsClicked: () -> Unit,
     previewsRowCount: Int,
     onMultiBookmarkClicked: (List<com.shinku.reader.domain.chapter.model.Chapter>, bookmarked: Boolean) -> Unit,
+    onBookmarkColorClicked: ((List<com.shinku.reader.domain.chapter.model.Chapter>, com.shinku.reader.domain.chapter.model.BookmarkColor) -> Unit)? = null,
     onMultiMarkAsReadClicked: (List<com.shinku.reader.domain.chapter.model.Chapter>, markAsRead: Boolean) -> Unit,
     onMarkPreviousAsReadClicked: (com.shinku.reader.domain.chapter.model.Chapter) -> Unit,
     onMultiDeleteClicked: (List<com.shinku.reader.domain.chapter.model.Chapter>) -> Unit,
@@ -225,6 +226,7 @@ fun MangaScreen(
             onMorePreviewsClicked = onMorePreviewsClicked,
             previewsRowCount = previewsRowCount,
             onMultiBookmarkClicked = onMultiBookmarkClicked,
+            onBookmarkColorClicked = onBookmarkColorClicked,
             onMultiMarkAsReadClicked = onMultiMarkAsReadClicked,
             onMarkPreviousAsReadClicked = onMarkPreviousAsReadClicked,
             onMultiDeleteClicked = onMultiDeleteClicked,
@@ -276,6 +278,7 @@ fun MangaScreen(
             onMorePreviewsClicked = onMorePreviewsClicked,
             previewsRowCount = previewsRowCount,
             onMultiBookmarkClicked = onMultiBookmarkClicked,
+            onBookmarkColorClicked = onBookmarkColorClicked,
             onMultiMarkAsReadClicked = onMultiMarkAsReadClicked,
             onMarkPreviousAsReadClicked = onMarkPreviousAsReadClicked,
             onMultiDeleteClicked = onMultiDeleteClicked,
@@ -329,6 +332,7 @@ private fun MangaScreenSmallImpl(
     onMorePreviewsClicked: () -> Unit,
     previewsRowCount: Int,
     onMultiBookmarkClicked: (List<com.shinku.reader.domain.chapter.model.Chapter>, bookmarked: Boolean) -> Unit,
+    onBookmarkColorClicked: ((List<com.shinku.reader.domain.chapter.model.Chapter>, com.shinku.reader.domain.chapter.model.BookmarkColor) -> Unit)? = null,
     onMultiMarkAsReadClicked: (List<com.shinku.reader.domain.chapter.model.Chapter>, markAsRead: Boolean) -> Unit,
     onMarkPreviousAsReadClicked: (com.shinku.reader.domain.chapter.model.Chapter) -> Unit,
     onMultiDeleteClicked: (List<com.shinku.reader.domain.chapter.model.Chapter>) -> Unit,
@@ -389,10 +393,42 @@ private fun MangaScreenSmallImpl(
             val selectedChapters = remember(chapters) {
                 chapters.filter { it.selected }
             }
+            var showBookmarkColorDialog by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+            if (showBookmarkColorDialog && onBookmarkColorClicked != null) {
+                androidx.compose.material3.AlertDialog(
+                    onDismissRequest = { showBookmarkColorDialog = false },
+                    title = { Text(stringResource(MR.strings.action_bookmark)) },
+                    text = {
+                        androidx.compose.foundation.layout.FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            com.shinku.reader.domain.chapter.model.BookmarkColor.entries.forEach { color ->
+                                androidx.compose.material3.FilterChip(
+                                    selected = false,
+                                    onClick = {
+                                        showBookmarkColorDialog = false
+                                        onBookmarkColorClicked(selectedChapters.map { it.chapter }, color)
+                                    },
+                                    label = { Text(color.label) },
+                                )
+                            }
+                        }
+                    },
+                    confirmButton = {
+                        androidx.compose.material3.TextButton(onClick = { showBookmarkColorDialog = false }) {
+                            Text(stringResource(MR.strings.action_cancel))
+                        }
+                    },
+                )
+            }
             MangaBottomActionMenu(
                 visible = isAnySelected,
                 onBookmarkClicked = {
-                    onMultiBookmarkClicked(selectedChapters.map { it.chapter }, true)
+                    if (onBookmarkColorClicked != null) {
+                        showBookmarkColorDialog = true
+                    } else {
+                        onMultiBookmarkClicked(selectedChapters.map { it.chapter }, true)
+                    }
                 },
                 onRemoveBookmarkClicked = {
                     onMultiBookmarkClicked(selectedChapters.map { it.chapter }, false)
@@ -611,6 +647,7 @@ private fun MangaScreenSmallImpl(
                                 sourceName = item.sourceName,
                                 read = item.chapter.read,
                                 bookmark = item.chapter.bookmark,
+                                bookmarkColor = item.bookmarkColor,
                                 selected = item.selected,
                                 downloadIndicatorEnabled =
                                 !isAnySelected && !state.manga.isLocal(),

@@ -26,6 +26,11 @@ class ReaderPreferences(
         false,
     )
 
+    fun backgroundNextChapterPrefetch() = preferenceStore.getBoolean(
+        "background_next_chapter_prefetch",
+        true,
+    )
+
     fun flashOnPageChange() = preferenceStore.getBoolean("pref_reader_flash", false)
 
     fun flashDurationMillis() = preferenceStore.getInt("pref_reader_flash_duration", MILLI_CONVERSION)
@@ -75,6 +80,8 @@ class ReaderPreferences(
     fun guidedView() = preferenceStore.getBoolean("guided_view", false)
 
     fun splitPanels() = preferenceStore.getBoolean("split_panels", false)
+
+    fun splitPanelsAiMode() = preferenceStore.getBoolean("split_panels_ai_mode", false)
 
     fun cropBordersWebtoon() = preferenceStore.getBoolean("crop_borders_webtoon", false)
 
