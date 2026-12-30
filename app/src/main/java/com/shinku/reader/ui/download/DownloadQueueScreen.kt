@@ -76,6 +76,7 @@ object DownloadQueueScreen : Screen() {
         val scope = rememberCoroutineScope()
         val screenModel = rememberScreenModel { DownloadQueueScreenModel() }
         val downloadList by screenModel.state.collectAsState()
+        val failedChapters by screenModel.failedChapters.collectAsState()
         val downloadCount by remember {
             derivedStateOf { downloadList.sumOf { it.subItems.size } }
         }
@@ -284,6 +285,44 @@ object DownloadQueueScreen : Screen() {
                                 ),
                                 modifier = Modifier.padding(start = 8.dp),
                             )
+                        }
+                    }
+                }
+                if (failedChapters.isNotEmpty()) {
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 4.dp),
+                        shape = SanctuaryShapes.deckCard,
+                        color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.4f),
+                        border = SanctuaryBrushes.subtleBorder(),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Text(
+                                text = "${failedChapters.size} failed chapter(s)",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                            failedChapters.take(3).forEach { record ->
+                                Text(
+                                    text = "${record.mangaTitle} — ${record.chapterName} (${record.attempts}x): ${record.lastError}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                androidx.compose.material3.TextButton(onClick = screenModel::retryFailedDownloads) {
+                                    Text(stringResource(MR.strings.action_retry))
+                                }
+                                androidx.compose.material3.TextButton(onClick = screenModel::clearFailedChapters) {
+                                    Text("Clear")
+                                }
+                            }
                         }
                     }
                 }

@@ -109,6 +109,15 @@ class Downloader(
     private val _queueState = MutableStateFlow<List<Download>>(emptyList())
     val queueState = _queueState.asStateFlow()
 
+    private val _failedChapters = MutableStateFlow<List<FailedChapterRecord>>(emptyList())
+    val failedChapters = _failedChapters.asStateFlow()
+
+    fun clearFailedChapters() {
+        _failedChapters.value = emptyList()
+    }
+
+    fun getFailedChapterIds(): Set<Long> = _failedChapters.value.map { it.chapterId }.toHashSet()
+
     /**
      * Notifier for the downloader state and progress.
      */
@@ -268,7 +277,37 @@ class Downloader(
 
     private fun CoroutineScope.launchDownloadJob(download: Download) = launchIO {
         try {
-            downloadChapter(download)
+            val maxAttempts = downloadPreferences.maxChapterRetryAttempts().get().coerceIn(1, 5)
+            val retryConfig = RetryPolicyConfig(maxAttempts = maxAttempts)
+            var attempt = 1
+            while (true) {
+                downloadChapter(download)
+                if (download.status == Download.State.DOWNLOADED) {
+                    _failedChapters.update { list -> list.filterNot { it.chapterId == download.chapter.id } }
+                    break
+                }
+                if (download.status != Download.State.ERROR || !DownloadRetryPolicy.shouldRetry(attempt, retryConfig)) {
+                    if (download.status == Download.State.ERROR) {
+                        val record = FailedChapterRecord(
+                            chapterId = download.chapter.id,
+                            mangaId = download.manga.id,
+                            mangaTitle = download.manga.title,
+                            chapterName = download.chapter.name,
+                            attempts = attempt,
+                            lastError = "Download failed after $attempt attempt(s)",
+                            failedAtMs = System.currentTimeMillis(),
+                        )
+                        _failedChapters.update { list ->
+                            listOf(record) + list.filterNot { it.chapterId == record.chapterId }
+                        }
+                    }
+                    break
+                }
+                val backoff = DownloadRetryPolicy.computeBackoffMs(attempt, retryConfig)
+                attempt++
+                delay(backoff)
+                download.status = Download.State.QUEUE
+            }
 
             // Remove successful download from queue
             if (download.status == Download.State.DOWNLOADED) {

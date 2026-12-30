@@ -302,6 +302,24 @@ object SettingsDownloadScreen : SearchableSettings {
                         .toImmutableMap(),
                     title = stringResource(MR.strings.auto_download_while_reading),
                 ),
+                Preference.PreferenceItem.ListPreference(
+                    preference = downloadPreferences.maxChapterRetryAttempts(),
+                    entries = listOf(1, 2, 3, 5)
+                        .associateWith { "$it attempt(s)" }
+                        .toImmutableMap(),
+                    title = "Chapter retry attempts",
+                    subtitle = "Maximum automatic retries per failed chapter",
+                ),
+                Preference.PreferenceItem.ListPreference(
+                    preference = downloadPreferences.downloadStorageBudgetMb(),
+                    entries = listOf(0, 1024, 2048, 5120, 10240, 20480)
+                        .associateWith { mb ->
+                            if (mb == 0) "Unlimited" else "${mb / 1024} GB"
+                        }
+                        .toImmutableMap(),
+                    title = "Download storage budget",
+                    subtitle = "Target cap for downloaded chapters (unread & bookmarked are protected)",
+                ),
                 Preference.PreferenceItem.InfoPreference(stringResource(MR.strings.download_ahead_info)),
             ),
         )

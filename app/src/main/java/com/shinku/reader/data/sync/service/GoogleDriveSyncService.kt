@@ -81,10 +81,26 @@ class GoogleDriveSyncService(
         data class Failed(val error: Throwable) : RemoteReadResult
     }
 
+    override suspend fun fetchRemoteBackup(): Backup? {
+        val uriString = syncPreferences.googleDriveSyncUri().get()
+        if (uriString.isBlank()) return null
+        val rootDir = runCatching { UniFile.fromUri(context, Uri.parse(uriString)) }.getOrNull() ?: return null
+        if (!rootDir.exists()) return null
+        return when (val result = readRemoteData(rootDir)) {
+            is RemoteReadResult.Loaded -> result.backup
+            else -> null
+        }
+    }
+
     private fun readRemoteData(rootDir: UniFile): RemoteReadResult {
         val file = rootDir.findFile(SYNC_FILE_NAME) ?: return RemoteReadResult.NotFound
+        val passphrase = if (syncPreferences.syncEncryptionEnabled().get()) {
+            syncPreferences.syncEncryptionPassphrase().get()
+        } else {
+            null
+        }
         return try {
-            val backup = file.openInputStream().use { decodeBackupStream(it) }
+            val backup = file.openInputStream().use { decodeBackupStream(it, passphrase) }
             if (backup != null) {
                 RemoteReadResult.Loaded(backup)
             } else {
@@ -101,9 +117,14 @@ class GoogleDriveSyncService(
     private fun writeRemoteData(rootDir: UniFile, backup: Backup) {
         val file = rootDir.findFile(SYNC_FILE_NAME) ?: rootDir.createFile(SYNC_FILE_NAME)
             ?: throw IllegalStateException("Failed to create $SYNC_FILE_NAME in Google Drive folder")
+        val passphrase = if (syncPreferences.syncEncryptionEnabled().get()) {
+            syncPreferences.syncEncryptionPassphrase().get().takeIf { it.isNotBlank() }
+        } else {
+            null
+        }
 
         file.openOutputStream().use { outputStream ->
-            encodeBackupToStream(backup, outputStream)
+            encodeBackupToStream(backup, outputStream, passphrase)
         }
         logcat(LogPriority.DEBUG) { "Saved sync data to Google Drive folder" }
     }
@@ -139,8 +160,17 @@ class GoogleDriveSyncService(
     companion object {
         const val SYNC_FILE_NAME = "sync_data.proto.gz"
 
-        internal fun decodeBackupStream(inputStream: InputStream): Backup? {
-            val pushback = PushbackInputStream(inputStream.buffered(), 2)
+        internal fun decodeBackupStream(inputStream: InputStream, passphrase: String? = null): Backup? {
+            val rawBytes = inputStream.use { it.readBytes() }
+            if (rawBytes.isEmpty()) return null
+            val payloadBytes = if (com.shinku.reader.data.sync.SyncPayloadCipher.isEncryptedEnvelope(rawBytes)) {
+                val key = passphrase?.takeIf { it.isNotEmpty() }
+                    ?: throw IllegalStateException("Encrypted sync payload requires a passphrase")
+                com.shinku.reader.data.sync.SyncPayloadCipher.decrypt(rawBytes, key)
+            } else {
+                rawBytes
+            }
+            val pushback = PushbackInputStream(payloadBytes.inputStream(), 2)
             val header = ByteArray(2)
             val read = pushback.read(header)
             if (read <= 0) return null
@@ -155,11 +185,19 @@ class GoogleDriveSyncService(
             return if (bytes.isEmpty()) null else ProtoBuf.decodeFromByteArray(Backup.serializer(), bytes)
         }
 
-        internal fun encodeBackupToStream(backup: Backup, outputStream: OutputStream) {
+        internal fun encodeBackupToStream(backup: Backup, outputStream: OutputStream, passphrase: String? = null) {
             val rawBytes = ProtoBuf.encodeToByteArray(Backup.serializer(), backup)
-            GZIPOutputStream(outputStream.buffered()).use { gzipOut ->
+            val baos = java.io.ByteArrayOutputStream()
+            GZIPOutputStream(baos).use { gzipOut ->
                 gzipOut.write(rawBytes)
             }
+            val payload = baos.toByteArray()
+            val finalBytes = if (!passphrase.isNullOrBlank()) {
+                com.shinku.reader.data.sync.SyncPayloadCipher.encrypt(payload, passphrase)
+            } else {
+                payload
+            }
+            outputStream.buffered().use { it.write(finalBytes) }
         }
     }
 }

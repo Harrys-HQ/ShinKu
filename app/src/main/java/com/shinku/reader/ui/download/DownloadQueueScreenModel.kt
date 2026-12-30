@@ -29,6 +29,16 @@ class DownloadQueueScreenModel(
     private val _state = MutableStateFlow(emptyList<DownloadHeaderItem>())
     val state = _state.asStateFlow()
 
+    val failedChapters = downloadManager.failedChaptersFlow
+
+    fun clearFailedChapters() {
+        downloadManager.clearFailedChapters()
+    }
+
+    fun retryFailedDownloads() {
+        downloadManager.startDownloads()
+    }
+
     lateinit var controllerBinding: DownloadListBinding
 
     /**

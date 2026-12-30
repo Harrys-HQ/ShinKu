@@ -45,6 +45,10 @@ class DownloadPreferences(
 
     fun includeChapterUrlHash() = preferenceStore.getBoolean("download_include_chapter_url_hash", true)
 
+    fun maxChapterRetryAttempts() = preferenceStore.getInt("download_max_chapter_retry_attempts", 3)
+
+    fun downloadStorageBudgetMb() = preferenceStore.getInt("download_storage_budget_mb", 0)
+
     companion object {
         private const val REMOVE_EXCLUDE_CATEGORIES_PREF_KEY = "remove_exclude_categories"
         private const val DOWNLOAD_NEW_CATEGORIES_PREF_KEY = "download_new_categories"

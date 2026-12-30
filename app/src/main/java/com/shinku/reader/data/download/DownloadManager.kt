@@ -52,6 +52,13 @@ class DownloadManager(
      */
     private val downloader = Downloader(context, provider, cache)
 
+    val failedChaptersFlow
+        get() = downloader.failedChapters
+
+    fun clearFailedChapters() {
+        downloader.clearFailedChapters()
+    }
+
     val isRunning: Boolean
         get() = downloader.isRunning
 

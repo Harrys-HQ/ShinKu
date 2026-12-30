@@ -1,10 +1,32 @@
 # ShinKu project memory
 
-Last updated: 2026-12-30. Latest stable release: `2.8.15` (`167`). Latest preview release: `2.8.16-preview.3` (`170`). Baseline review commit: `19121ebce1`.
+Last updated: 2026-12-31. Latest stable release: `2.8.15` (`167`). Latest preview release: `2.8.16-preview.4` (`171`). Baseline review commit: `19121ebce1`.
 
 ## Owner standing preference — Detailed memory & review summaries
 
 - Always record detailed output of **changes made, approach/rationale, verification results, and overall outcome** in `PROJECT_MEMORY.md` (and in session summaries) so the owner can review alignment and confirm everything is on the right track before release.
+
+## Preview 2.8.16-preview.4 published — December 31
+
+- Published [ShinKu 2.8.16-preview.4](https://github.com/Harrys-HQ/ShinKu/releases/tag/v2.8.16-preview.4) (`versionCode = 171`) as a GitHub pre-release from `origin/main` with all five `devRelease` APKs (`arm64-v8a`: `89,400,602` B, `armeabi-v7a`: `71,082,280` B, `universal`: `263,470,044` B, `x86`: `99,373,216` B, `x86_64`: `97,857,483` B); stable `docs/version.json` remains `2.8.15` (`167`).
+
+### Changes & Approach
+- **`#107` — Download retry policy (`DownloadRetryPolicy`, `Downloader`, `DownloadManager`, `DownloadQueueScreenModel`, `DownloadQueueScreen`, `SettingsDownloadScreen`)**:
+  - Added configurable `maxChapterRetryAttempts` (`1`, `2`, `3`, `5`), exponential backoff with `±20%` jitter, and a **Failed chapters** card in the Download Queue with **Retry** and **Clear** actions.
+- **`#132` — Download storage budget (`DownloadBudgetEvictor`, `DownloadPreferences`, `SettingsDownloadScreen`)**:
+  - Added `downloadStorageBudgetMb` (`Unlimited`, `1 GB`–`20 GB`) and `DownloadBudgetEvictor.planEviction` protecting unread and bookmarked chapters while evicting oldest-read chapters first.
+- **`#124` — Safer sync (`SyncSafetyHelper`, `SyncManager`, `SettingsDataScreen`)**:
+  - Stripped sensitive credential/token/password/webhook preference keys from sync backups, added read-only `previewSyncDiff()`, and wired a **Preview sync diff** dialog before syncing.
+- **`#138` — Optional E2E encrypted sync (`SyncPayloadCipher`, `SyncPreferences`, `WebDavSyncService`, `GoogleDriveSyncService`, `SettingsDataScreen`)**:
+  - Added PBKDF2-HMAC-SHA256 (`120,000` iterations) + AES-256-GCM (`SKE1` envelope) encryption/decryption for WebDAV, Nextcloud, and Google Drive sync payloads, with toggle and passphrase settings.
+
+### Verification Results
+- `.\gradlew.bat compileDevReleaseKotlin --console=plain`: **PASSED**.
+- `.\gradlew.bat :app:testDevDebugUnitTest --tests "com.shinku.reader.data.download.DownloadRetryPolicyTest" --tests "com.shinku.reader.data.download.DownloadBudgetEvictorTest" --tests "com.shinku.reader.data.sync.SyncSafetyHelperTest" --tests "com.shinku.reader.data.sync.SyncPayloadCipherTest" --no-daemon --console=plain`: **7/7 PASSED**.
+- `.\gradlew.bat assembleDevRelease --build-cache --parallel --quiet --console=plain`: **PASSED** on `2.8.16-preview.4` (`171`), producing all 5 APKs.
+
+### Overall Outcome
+- Closed `#107`, `#132`, `#124`, and `#138` with `v2.8.16-preview.4` release links. Remaining open issues: `#61`, `#72`, `#88`, `#106`, `#112`, `#118`, `#123`, `#127`, `#142`.
 
 ## Preview 2.8.16-preview.3 published — December 30
 

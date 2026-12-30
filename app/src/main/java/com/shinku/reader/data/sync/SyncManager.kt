@@ -63,6 +63,47 @@ class SyncManager(
         }
     }
 
+    suspend fun previewSyncDiff(): SyncMergeDiff? {
+        val syncOptions = syncPreferences.getSyncSettings()
+        val databaseManga = getAllMangaThatNeedsSync()
+        val backupOptions = BackupOptions(
+            libraryEntries = syncOptions.libraryEntries,
+            categories = syncOptions.categories,
+            chapters = syncOptions.chapters,
+            tracking = syncOptions.tracking,
+            history = syncOptions.history,
+            extensionRepoSettings = syncOptions.extensionRepoSettings,
+            appSettings = syncOptions.appSettings,
+            sourceSettings = syncOptions.sourceSettings,
+            privateSettings = syncOptions.privateSettings,
+            customInfo = syncOptions.customInfo,
+            readEntries = syncOptions.readEntries,
+            savedSearches = syncOptions.savedSearches,
+        )
+        val backupManga = backupCreator.backupMangas(databaseManga, backupOptions)
+        val (safeAppPrefs, strippedCount) = SyncSafetyHelper.stripSensitivePreferences(
+            backupCreator.backupAppPreferences(backupOptions),
+        )
+        val localBackup = Backup(
+            backupManga = backupManga,
+            backupCategories = backupCreator.backupCategories(backupOptions),
+            backupSources = backupCreator.backupSources(backupManga),
+            backupPreferences = safeAppPrefs,
+            backupSourcePreferences = backupCreator.backupSourcePreferences(backupOptions),
+            backupExtensionRepo = backupCreator.backupExtensionRepos(backupOptions),
+            backupSavedSearches = backupCreator.backupSavedSearches(backupOptions),
+        )
+        val service = when (SyncService.fromInt(syncPreferences.syncService().get())) {
+            SyncService.WEBDAV -> com.shinku.reader.data.sync.service.WebDavSyncService(context, json, syncPreferences)
+            SyncService.NEXTCLOUD -> com.shinku.reader.data.sync.service.NextcloudSyncService(context, json, syncPreferences)
+            SyncService.GOOGLE_DRIVE -> GoogleDriveSyncService(context, json, syncPreferences)
+            SyncService.NONE -> null
+        } ?: return null
+
+        val remoteBackup = service.fetchRemoteBackup() ?: Backup(backupManga = emptyList())
+        return SyncSafetyHelper.computeMergeDiff(localBackup, remoteBackup, strippedCount)
+    }
+
     /**
      * Syncs data with a sync service.
      *
@@ -99,11 +140,14 @@ class SyncManager(
 
         logcat(LogPriority.DEBUG) { "Begin create backup" }
         val backupManga = backupCreator.backupMangas(databaseManga, backupOptions)
+        val (safeAppPrefs, _) = SyncSafetyHelper.stripSensitivePreferences(
+            backupCreator.backupAppPreferences(backupOptions),
+        )
         val backup = Backup(
             backupManga = backupManga,
             backupCategories = backupCreator.backupCategories(backupOptions),
             backupSources = backupCreator.backupSources(backupManga),
-            backupPreferences = backupCreator.backupAppPreferences(backupOptions),
+            backupPreferences = safeAppPrefs,
             backupSourcePreferences = backupCreator.backupSourcePreferences(backupOptions),
             backupExtensionRepo = backupCreator.backupExtensionRepos(backupOptions),
 

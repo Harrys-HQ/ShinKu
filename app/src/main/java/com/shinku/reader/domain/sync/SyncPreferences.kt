@@ -27,6 +27,9 @@ class SyncPreferences(
     fun webdavUsername() = preferenceStore.getString("webdav_username", "")
     fun webdavPassword() = preferenceStore.getString("webdav_password", "")
 
+    fun syncEncryptionEnabled() = preferenceStore.getBoolean("sync_e2e_encryption_enabled", false)
+    fun syncEncryptionPassphrase() = preferenceStore.getString(Preference.privateKey("sync_e2e_passphrase"), "")
+
     fun uniqueDeviceID(): String {
         val uniqueIDPreference = preferenceStore.getString(Preference.appStateKey("unique_device_id"), "")
 

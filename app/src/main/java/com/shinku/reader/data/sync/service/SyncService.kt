@@ -28,6 +28,8 @@ abstract class SyncService(
 ) {
     abstract suspend fun doSync(syncData: SyncData): Backup?
 
+    open suspend fun fetchRemoteBackup(): Backup? = null
+
     /**
      * Merges the local and remote sync data into a single JSON string.
      *

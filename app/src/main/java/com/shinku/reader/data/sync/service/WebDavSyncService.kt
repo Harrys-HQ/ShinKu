@@ -65,6 +65,22 @@ open class WebDavSyncService(
         }
     }
 
+    override suspend fun fetchRemoteBackup(): Backup? {
+        val url = syncPreferences.webdavUrl().get()
+        val username = syncPreferences.webdavUsername().get()
+        val password = syncPreferences.webdavPassword().get()
+        if (url.isBlank() || username.isBlank() || password.isBlank()) return null
+
+        val auth = Credentials.basic(username, password)
+        val fullUrl = if (url.endsWith("/")) "${url}sync_data.proto.gz" else "$url/sync_data.proto.gz"
+        return runCatching {
+            when (val result = downloadRemoteData(fullUrl, auth)) {
+                is DownloadResult.Found -> result.backup
+                DownloadResult.NotFound -> null
+            }
+        }.getOrNull()
+    }
+
     private fun downloadRemoteData(url: String, auth: String): DownloadResult {
         val request = Request.Builder()
             .url(url)
@@ -72,10 +88,16 @@ open class WebDavSyncService(
             .get()
             .build()
 
+        val passphrase = if (syncPreferences.syncEncryptionEnabled().get()) {
+            syncPreferences.syncEncryptionPassphrase().get()
+        } else {
+            null
+        }
+
         client.newCall(request).execute().use { response ->
             return when {
                 response.isSuccessful -> {
-                    val backup = GoogleDriveSyncService.decodeBackupStream(response.body.byteStream())
+                    val backup = GoogleDriveSyncService.decodeBackupStream(response.body.byteStream(), passphrase)
                         ?: throw IOException("Empty remote sync payload")
                     DownloadResult.Found(backup)
                 }
@@ -89,8 +111,14 @@ open class WebDavSyncService(
     }
 
     private fun uploadData(url: String, auth: String, backup: Backup) {
-        val byteArray = ProtoBuf.encodeToByteArray(Backup.serializer(), backup)
-        val requestBody = byteArray.toRequestBody("application/octet-stream".toMediaType())
+        val passphrase = if (syncPreferences.syncEncryptionEnabled().get()) {
+            syncPreferences.syncEncryptionPassphrase().get().takeIf { it.isNotBlank() }
+        } else {
+            null
+        }
+        val baos = java.io.ByteArrayOutputStream()
+        GoogleDriveSyncService.encodeBackupToStream(backup, baos, passphrase)
+        val requestBody = baos.toByteArray().toRequestBody("application/octet-stream".toMediaType())
 
         val request = Request.Builder()
             .url(url)

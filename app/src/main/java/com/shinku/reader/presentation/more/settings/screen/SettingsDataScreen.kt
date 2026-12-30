@@ -725,12 +725,79 @@ object SettingsDataScreen : SearchableSettings {
     @Composable
     private fun getAutomaticSyncGroup(syncPreferences: SyncPreferences): Preference.PreferenceGroup {
         val context = LocalContext.current
+        val scope = androidx.compose.runtime.rememberCoroutineScope()
         val syncIntervalPref = syncPreferences.syncInterval()
         val lastSync by syncPreferences.lastSyncTimestamp().collectAsState()
+        val encryptionEnabled by syncPreferences.syncEncryptionEnabled().collectAsState()
+        var previewDiff by remember { mutableStateOf<com.shinku.reader.data.sync.SyncMergeDiff?>(null) }
+        var isLoadingDiff by remember { mutableStateOf(false) }
+
+        previewDiff?.let { diff ->
+            AlertDialog(
+                onDismissRequest = { previewDiff = null },
+                title = { Text("Sync diff preview") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("Local-only titles: ${diff.localOnlyManga}")
+                        Text("Remote-only titles: ${diff.remoteOnlyManga}")
+                        Text("Shared titles: ${diff.sharedManga}")
+                        Text("Local-only categories: ${diff.localOnlyCategories}")
+                        Text("Remote-only categories: ${diff.remoteOnlyCategories}")
+                        Text("Credentials stripped: ${diff.credentialKeysStripped}")
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            previewDiff = null
+                            SyncDataJob.startNow(context)
+                        },
+                    ) {
+                        Text("Sync now")
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { previewDiff = null }) {
+                        Text(stringResource(MR.strings.action_cancel))
+                    }
+                },
+            )
+        }
 
         return Preference.PreferenceGroup(
             title = stringResource(SYMR.strings.pref_sync_automatic_category),
             preferenceItems = persistentListOf(
+                Preference.PreferenceItem.TextPreference(
+                    title = "Preview sync diff",
+                    subtitle = if (isLoadingDiff) "Inspecting remote backup..." else "Compare local and remote changes before syncing",
+                    onClick = {
+                        if (!isLoadingDiff) {
+                            isLoadingDiff = true
+                            scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                                val diff = SyncManager(context).previewSyncDiff()
+                                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                                    isLoadingDiff = false
+                                    if (diff != null) {
+                                        previewDiff = diff
+                                    } else {
+                                        context.toast("Unable to preview sync diff")
+                                    }
+                                }
+                            }
+                        }
+                    },
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = syncPreferences.syncEncryptionEnabled(),
+                    title = "Encrypt sync payload (E2E)",
+                    subtitle = "Encrypt sync backups with PBKDF2-SHA256 + AES-256-GCM before upload",
+                ),
+                Preference.PreferenceItem.EditTextPreference(
+                    preference = syncPreferences.syncEncryptionPassphrase(),
+                    title = "Sync encryption passphrase",
+                    subtitle = "Required on every device when E2E encryption is enabled",
+                    enabled = encryptionEnabled,
+                ),
                 Preference.PreferenceItem.ListPreference(
                     preference = syncIntervalPref,
                     title = stringResource(SYMR.strings.pref_sync_interval),
