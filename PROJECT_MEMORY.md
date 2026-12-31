@@ -1,10 +1,14 @@
 # ShinKu project memory
 
-Last updated: 2026-12-31. Latest stable release: `2.8.15` (`167`). Latest preview release: `2.8.16-preview.5` (`172`). Baseline review commit: `19121ebce1`.
+Last updated: 2027-01-01. Latest stable release: `2.8.16` (`174`). Latest preview release: `2.8.16-preview.6` (`173`). Baseline review commit: `19121ebce1`.
 
 ## Owner standing preference — Detailed memory & review summaries
 
 - Always record detailed output of **changes made, approach/rationale, verification results, and overall outcome** in `PROJECT_MEMORY.md` (and in session summaries) so the owner can review alignment and confirm everything is on the right track before release.
+
+## Release 2.8.16 published — January 1, 2027
+- Tag: [`v2.8.16`](https://github.com/Harrys-HQ/ShinKu/releases/tag/v2.8.16) (`versionCode = 174`, `versionName = "2.8.16"`).
+- Atomic stable release bundling all `2.8.16-preview.1` through `2.8.16-preview.6` features and fixes (`#72`, `#88`, `#106`, `#107`, `#108`, `#109`, `#112`, `#113`, `#114`, `#115`, `#116`, `#118`, `#119`, `#120`, `#123`, `#124`, `#125`, `#127`, `#132`, `#136`, `#138`, `#141`, `#142`) with a Happy New Year 2027 message across in-app changelog, website changelog, and GitHub release notes.
 
 ## Preview 2.8.16-preview.6 published — December 31
 - Tag: [`v2.8.16-preview.6`](https://github.com/Harrys-HQ/ShinKu/releases/tag/v2.8.16-preview.6) (`versionCode = 173`, `versionName = "2.8.16-preview.6"`).

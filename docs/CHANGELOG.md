@@ -1,5 +1,16 @@
 # ShinKu Changelog
 
+## 2.8.16 (2027-01-01)
+
+> **Happy New Year 2027!** Wishing everyone a wonderful year ahead — thank you to everyone who reports bugs, shares ideas, tests previews, and supports ShinKu. Here is our biggest feature release yet to kick off 2027!
+
+- **Split Panels Fixes & On-Device AI Panel Detection (#106).** Fixed narrow-strip and wide-page cropping regressions and added optional on-device LiteRT (`.tflite`) panel detection with automatic heuristic fallback.
+- **Reader Upgrades (#108, #136, #116, #114, #125, #141).** Added per-manga reader overrides (brightness, crop borders, blue light, upscaling), Fast/Balanced/High upscaling presets with a 24 MB LRU cache, background next-chapter prefetch, in-reader scanlator upload switching, and band-tiled AVIF/JXL decoding for giant strips.
+- **Bookmarks, Categories, Stats & Source Health (#119, #120, #109, #113).** Added 7 bookmark colours with combined filtering, one-tap category sorting and multi-select delete with Undo, a unified 10-point tracker rating distribution chart, and per-source probe history with redacted JSON export.
+- **Downloads & Encrypted Cloud Sync (#115, #107, #132, #124, #138).** Added a 200 MB pre-flight storage guard, configurable retry backoff with a Failed Chapters queue, read-chapter storage budget eviction, safer sync with sensitive-key stripping and Sync Diff preview, and optional PBKDF2 + AES-256-GCM end-to-end encrypted sync.
+- **Adaptive Presets, Relations, Widget, Predictions & Hikka (#112, #118, #123, #127, #142).** Added context-aware night/data/battery adaptive presets, AniList sequel/prequel relation cards, a Continue Reading Glance widget, Upcoming release predictions, and the Hikka tracker.
+- **User Content Profile & Community Reviews (#88, #72).** Added customizable blocked/allowed tags and keywords with JSON import/export in **Content Filter Profile**, plus AniList community reviews and comments on **Manga Details**.
+
 ## 2.8.16-preview.1 (2026-12-29)
 
 - **Split Panels Cropping Fix Preview (#106).** Lowered vertical gutter detection threshold to catch tight 4–5px vertical gutters between manga panels and hardened bridged-gutter detection so open-bottom cut-off speech bubbles are no longer sliced in half.
