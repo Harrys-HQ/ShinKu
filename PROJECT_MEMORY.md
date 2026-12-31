@@ -6,6 +6,12 @@ Last updated: 2026-12-31. Latest stable release: `2.8.15` (`167`). Latest previe
 
 - Always record detailed output of **changes made, approach/rationale, verification results, and overall outcome** in `PROJECT_MEMORY.md` (and in session summaries) so the owner can review alignment and confirm everything is on the right track before release.
 
+## Preview 2.8.16-preview.6 published — December 31
+- Tag: [`v2.8.16-preview.6`](https://github.com/Harrys-HQ/ShinKu/releases/tag/v2.8.16-preview.6) (`versionCode = 173`, `versionName = "2.8.16-preview.6"`).
+- **Phase 5 (`#88` + `#72`)** completed and closed:
+  - `#88`: `UserContentProfile` & `UserContentProfileEvaluator` (`domain/content`), `UserContentProfileStore`, `ContentProfileScreen` (SAF JSON export/import + blocked/allowed tags & keywords), wired into `FeedContentFilter` & `FeedScreenModel`.
+  - `#72`: `AniListCommunityConnector` (`app/data/community/anilist`) & `MangaCommentsSection` (`presentation/manga/components`), wired into `MangaScreenModel` & `MangaScreen`.
+
 ## Preview 2.8.16-preview.5 published — December 31
 
 - Published [ShinKu 2.8.16-preview.5](https://github.com/Harrys-HQ/ShinKu/releases/tag/v2.8.16-preview.5) (`versionCode = 172`) as a GitHub pre-release from `origin/main` with all five `devRelease` APKs (`arm64-v8a`: `89,401,743` B, `armeabi-v7a`: `71,083,421` B, `universal`: `263,471,185` B, `x86`: `99,374,357` B, `x86_64`: `97,858,624` B); stable `docs/version.json` remains `2.8.15` (`167`).

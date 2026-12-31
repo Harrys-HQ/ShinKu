@@ -603,6 +603,7 @@ class MangaScreenModel(
                 loadInlineSuggestions(manga, sourceManager.getOrStub(manga.source))
             }
             loadMangaRelations(manga.id)
+            loadCommunityComments(manga.id)
 
             // Fetch info-chapters when needed
             if (screenModelScope.isActive) {
@@ -1644,6 +1645,30 @@ class MangaScreenModel(
         }
     }
 
+    private fun loadCommunityComments(mangaId: Long) {
+        screenModelScope.launchIO {
+            val tracks = getTracks.await(mangaId)
+            val aniListTrack = tracks.firstOrNull {
+                it.trackerId == TrackerManager.ANILIST && it.remoteId > 0L
+            } ?: return@launchIO
+            val connector = com.shinku.reader.data.community.anilist.AniListCommunityConnector(
+                publicClient = Injekt.get<eu.kanade.tachiyomi.network.NetworkHelper>().client,
+            )
+            val comments = runCatching {
+                connector.fetch(
+                    trackId = aniListTrack.id,
+                    remoteIds = mapOf(
+                        com.shinku.reader.data.community.anilist.AniListCommunityConnector.CONNECTOR_ID to aniListTrack.remoteId.toString(),
+                    ),
+                    limit = 15,
+                )
+            }.getOrDefault(emptyList())
+            if (comments.isNotEmpty()) {
+                updateSuccessState { it.copy(communityComments = comments.toImmutableList()) }
+            }
+        }
+    }
+
     fun setBookmarkColorFilter(color: com.shinku.reader.domain.chapter.model.BookmarkColor?) {
         updateSuccessState { it.copy(selectedBookmarkColor = color) }
     }
@@ -2262,6 +2287,7 @@ class MangaScreenModel(
             val alwaysShowReadingProgress: Boolean,
             val selectedBookmarkColor: com.shinku.reader.domain.chapter.model.BookmarkColor? = null,
             val relations: ImmutableList<MangaRelation> = kotlinx.collections.immutable.persistentListOf(),
+            val communityComments: ImmutableList<com.shinku.reader.data.community.CommunityComment> = kotlinx.collections.immutable.persistentListOf(),
             val previewsRowCount: Int,
             val showVibeButton: Boolean = false,
             val backdropBlurEnabled: Boolean = false,

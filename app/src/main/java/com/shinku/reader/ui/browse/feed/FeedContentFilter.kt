@@ -38,11 +38,13 @@ data class ContentFilterConfig(
     val includeNoData: Boolean = true,
     val hideAiDeclared: Boolean = false,
     val sortOrder: FeedSortOrder = FeedSortOrder.RELEVANCE,
+    val userProfile: com.shinku.reader.domain.content.UserContentProfile = com.shinku.reader.domain.content.UserContentProfile(),
 ) {
     val isActive: Boolean
         get() = safeMode != SafeModePreset.OFF ||
             mediaType != MediaTypeFilter.ALL ||
-            hideAiDeclared
+            hideAiDeclared ||
+            !userProfile.isEmpty
 }
 
 data class FilterPreviewStats(
@@ -127,8 +129,15 @@ object FeedContentFilter {
         val tags = normalizeTags(manga.genre)
         val hasMetadata = tags.isNotEmpty()
 
-        if (config.hideAiDeclared && tags.any { it in aiDeclaredTags }) {
+        if ((config.hideAiDeclared || config.userProfile.blockAiDeclared) && tags.any { it in aiDeclaredTags }) {
             return false
+        }
+
+        if (!config.userProfile.isEmpty) {
+            val searchable = "${manga.title} ${manga.description.orEmpty()}"
+            if (!com.shinku.reader.domain.content.UserContentProfileEvaluator.matches(config.userProfile, tags, searchable)) {
+                return false
+            }
         }
 
         val passesSafeMode = when (config.safeMode) {

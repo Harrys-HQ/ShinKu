@@ -82,5 +82,9 @@ class PreferenceModule(val app: Application) : InjektModule {
         addSingletonFactory {
             PerMangaReaderSettingsStore(get())
         }
+
+        addSingletonFactory {
+            com.shinku.reader.data.content.UserContentProfileStore(get())
+        }
     }
 }

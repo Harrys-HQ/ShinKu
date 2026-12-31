@@ -997,12 +997,16 @@ open class FeedScreenModel(
     }
 
     fun currentContentFilter(): ContentFilterConfig {
+        val userProfile = runCatching {
+            Injekt.get<com.shinku.reader.data.content.UserContentProfileStore>().get()
+        }.getOrDefault(com.shinku.reader.domain.content.UserContentProfile())
         return ContentFilterConfig(
             safeMode = SafeModePreset.fromPref(shinkuPreferences.feedSafeMode().get()),
             mediaType = MediaTypeFilter.fromPref(shinkuPreferences.feedMediaTypeFilter().get()),
             includeNoData = shinkuPreferences.feedIncludeNoData().get(),
             hideAiDeclared = shinkuPreferences.feedHideAiDeclared().get(),
             sortOrder = FeedSortOrder.fromPref(shinkuPreferences.feedSortOrder().get()),
+            userProfile = userProfile,
         )
     }
 

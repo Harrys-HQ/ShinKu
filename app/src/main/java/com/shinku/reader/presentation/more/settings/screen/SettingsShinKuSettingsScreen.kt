@@ -174,6 +174,11 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
                     onClick = { navigator.push(SourceHealthScreen()) },
                 ),
                 Preference.PreferenceItem.TextPreference(
+                    title = "Content Filter Profile",
+                    subtitle = "Manage custom blocked/allowed tags and export JSON",
+                    onClick = { navigator.push(com.shinku.reader.ui.content.ContentProfileScreen()) },
+                ),
+                Preference.PreferenceItem.TextPreference(
                     title = stringResource(MR.strings.diagnostics_title),
                     subtitle = stringResource(MR.strings.diagnostics_subtitle),
                     onClick = { navigator.push(AppDiagnosticsScreen()) },

@@ -557,6 +557,13 @@ private fun MangaScreenSmallImpl(
                         )
                     }
                 }
+                if (state.communityComments.isNotEmpty()) {
+                    item(key = "manga-community-comments") {
+                        com.shinku.reader.presentation.manga.components.MangaCommentsSection(
+                            comments = state.communityComments,
+                        )
+                    }
+                }
                 if (state.showInlineSuggestions) {
                     item(key = MangaScreenItem.SUGGESTIONS) {
                         MangaSuggestionsSection(
