@@ -229,6 +229,24 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
                     title = stringResource(SYMR.strings.pref_predictive_loading),
                     subtitle = stringResource(SYMR.strings.pref_predictive_loading_summary),
                 ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = shinkuPreferences.adaptiveNightRead(),
+                    icon = Icons.Outlined.AutoAwesome,
+                    title = "Adaptive night theme",
+                    subtitle = "Recommend night filter automatically during late-night hours",
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = shinkuPreferences.adaptiveMeteredDataSaver(),
+                    icon = Icons.Outlined.AutoAwesome,
+                    title = "Adaptive metered data-saver",
+                    subtitle = "Enable data-saver caps on metered mobile connections (respects manual overrides)",
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = shinkuPreferences.adaptiveBatterySaverCap(),
+                    icon = Icons.Outlined.AutoAwesome,
+                    title = "Adaptive battery-saver preload cap",
+                    subtitle = "Cap background page preloading when battery saver is active or battery <= 20%",
+                ),
             ),
         )
     }

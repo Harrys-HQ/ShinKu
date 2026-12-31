@@ -1,10 +1,35 @@
 # ShinKu project memory
 
-Last updated: 2026-12-31. Latest stable release: `2.8.15` (`167`). Latest preview release: `2.8.16-preview.4` (`171`). Baseline review commit: `19121ebce1`.
+Last updated: 2026-12-31. Latest stable release: `2.8.15` (`167`). Latest preview release: `2.8.16-preview.5` (`172`). Baseline review commit: `19121ebce1`.
 
 ## Owner standing preference — Detailed memory & review summaries
 
 - Always record detailed output of **changes made, approach/rationale, verification results, and overall outcome** in `PROJECT_MEMORY.md` (and in session summaries) so the owner can review alignment and confirm everything is on the right track before release.
+
+## Preview 2.8.16-preview.5 published — December 31
+
+- Published [ShinKu 2.8.16-preview.5](https://github.com/Harrys-HQ/ShinKu/releases/tag/v2.8.16-preview.5) (`versionCode = 172`) as a GitHub pre-release from `origin/main` with all five `devRelease` APKs (`arm64-v8a`: `89,401,743` B, `armeabi-v7a`: `71,083,421` B, `universal`: `263,471,185` B, `x86`: `99,374,357` B, `x86_64`: `97,858,624` B); stable `docs/version.json` remains `2.8.15` (`167`).
+
+### Changes & Approach
+- **`#112` — Adaptive presets (`AdaptivePresetEvaluator`, `ShinKuPreferences`, `SettingsShinKuSettingsScreen`)**:
+  - Added context-aware evaluation for night theme, metered data-saver, and battery-saver preload caps (`<= 20%` or power-save mode) with strict user-veto precedence, plus settings toggles.
+- **`#118` — Sequel/prequel relation cards (`MangaRelation`, `AnilistApi.getMangaRelations`, `Anilist`, `MangaRelationsSection`, `MangaScreenModel`, `MangaScreen`)**:
+  - Added horizontal relation cards on Manga Details for AniList-tracked titles, opening Global Search on tap.
+- **`#123` — Continue Reading Glance widget (`ContinueReadingGlanceWidget`, `ContinueReadingGlanceReceiver`, `widget_info_continue_reading.xml`, `AndroidManifest.xml`)**:
+  - Added a Glance home-screen widget showing the 4 most recently read titles with chapter progress and app-lock protection (`LockedWidget`).
+- **`#127` — Release calendar prediction (`ReleasePredictionCalculator`, `UpcomingScreenModel`, `UpcomingScreenContent`)**:
+  - Added median-interval release prediction with confidence levels (`HIGH`/`MEDIUM`/`LOW`) and a `"This week: N"` summary badge in the Upcoming toolbar.
+- **`#142` — Hikka tracker (`HikkaDto`, `HikkaApi`, `Hikka`, `TrackerManager`)**:
+  - Added Hikka tracker (`id = 13L`) supporting search, bind, status/score sync, and monotonic chapter progress (`maxOf(local, remote)`).
+
+### Verification Results
+- `.\gradlew.bat compileDevReleaseKotlin --console=plain`: **PASSED**.
+- `.\gradlew.bat :domain:testDebugUnitTest --tests "com.shinku.reader.domain.adaptive.AdaptivePresetEvaluatorTest" --tests "com.shinku.reader.domain.manga.model.MangaRelationTest" --tests "com.shinku.reader.domain.upcoming.ReleasePredictionCalculatorTest" --no-daemon --console=plain`: **5/5 PASSED**.
+- `.\gradlew.bat :app:testDevDebugUnitTest --tests "com.shinku.reader.data.track.hikka.HikkaTrackerTest" --no-daemon --console=plain`: **2/2 PASSED**.
+- `.\gradlew.bat assembleDevRelease --build-cache --parallel --quiet --console=plain`: **PASSED** on `2.8.16-preview.5` (`172`), producing all 5 APKs.
+
+### Overall Outcome
+- Closed `#112`, `#118`, `#123`, `#127`, and `#142` with `v2.8.16-preview.5` release links. Remaining open issues: `#88` (User content profile), `#72` (Community comments UI), `#106` (reporter verification), `#61` (needs Usagi schema).
 
 ## Preview 2.8.16-preview.4 published — December 31
 

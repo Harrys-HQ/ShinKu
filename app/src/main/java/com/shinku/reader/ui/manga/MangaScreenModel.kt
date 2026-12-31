@@ -66,6 +66,7 @@ import com.shinku.reader.domain.manga.interactor.UpdateManga
 import com.shinku.reader.domain.manga.interactor.UpdateMergedSettings
 import com.shinku.reader.domain.manga.model.CustomMangaInfo
 import com.shinku.reader.domain.manga.model.Manga
+import com.shinku.reader.domain.manga.model.MangaRelation
 import com.shinku.reader.domain.manga.model.MangaUpdate
 import com.shinku.reader.domain.manga.model.MangaWithChapterCount
 import com.shinku.reader.domain.manga.model.MergeMangaSettingsUpdate
@@ -601,6 +602,7 @@ class MangaScreenModel(
             if (showInline) {
                 loadInlineSuggestions(manga, sourceManager.getOrStub(manga.source))
             }
+            loadMangaRelations(manga.id)
 
             // Fetch info-chapters when needed
             if (screenModelScope.isActive) {
@@ -1627,6 +1629,21 @@ class MangaScreenModel(
         toggleAllSelection(false)
     }
 
+    private fun loadMangaRelations(mangaId: Long) {
+        if (!trackerManager.aniList.isLoggedIn) return
+        screenModelScope.launchIO {
+            val aniListTrack = getTracks.await(mangaId)
+                .firstOrNull { it.trackerId == TrackerManager.ANILIST && it.remoteId > 0L }
+                ?: return@launchIO
+            val relations = runCatching {
+                trackerManager.aniList.getMangaRelations(aniListTrack.remoteId)
+            }.getOrDefault(emptyList())
+            if (relations.isNotEmpty()) {
+                updateSuccessState { it.copy(relations = relations.toImmutableList()) }
+            }
+        }
+    }
+
     fun setBookmarkColorFilter(color: com.shinku.reader.domain.chapter.model.BookmarkColor?) {
         updateSuccessState { it.copy(selectedBookmarkColor = color) }
     }
@@ -2244,6 +2261,7 @@ class MangaScreenModel(
             val pagePreviewsState: PagePreviewState,
             val alwaysShowReadingProgress: Boolean,
             val selectedBookmarkColor: com.shinku.reader.domain.chapter.model.BookmarkColor? = null,
+            val relations: ImmutableList<MangaRelation> = kotlinx.collections.immutable.persistentListOf(),
             val previewsRowCount: Int,
             val showVibeButton: Boolean = false,
             val backdropBlurEnabled: Boolean = false,

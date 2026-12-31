@@ -105,6 +105,7 @@ import com.shinku.reader.presentation.manga.components.MangaCover
 import com.shinku.reader.presentation.manga.components.MangaInfoBox
 import com.shinku.reader.presentation.manga.components.MangaInfoButtons
 import com.shinku.reader.presentation.manga.components.MangaRecapCard
+import com.shinku.reader.presentation.manga.components.MangaRelationsSection
 import com.shinku.reader.presentation.manga.components.MangaSuggestionsSection
 import com.shinku.reader.presentation.manga.components.MangaToolbar
 import com.shinku.reader.presentation.manga.components.MissingChapterCountListItem
@@ -176,6 +177,7 @@ fun MangaScreen(
     previewsRowCount: Int,
     onMultiBookmarkClicked: (List<com.shinku.reader.domain.chapter.model.Chapter>, bookmarked: Boolean) -> Unit,
     onBookmarkColorClicked: ((List<com.shinku.reader.domain.chapter.model.Chapter>, com.shinku.reader.domain.chapter.model.BookmarkColor) -> Unit)? = null,
+    onRelationClicked: (String) -> Unit = {},
     onMultiMarkAsReadClicked: (List<com.shinku.reader.domain.chapter.model.Chapter>, markAsRead: Boolean) -> Unit,
     onMarkPreviousAsReadClicked: (com.shinku.reader.domain.chapter.model.Chapter) -> Unit,
     onMultiDeleteClicked: (List<com.shinku.reader.domain.chapter.model.Chapter>) -> Unit,
@@ -227,6 +229,7 @@ fun MangaScreen(
             previewsRowCount = previewsRowCount,
             onMultiBookmarkClicked = onMultiBookmarkClicked,
             onBookmarkColorClicked = onBookmarkColorClicked,
+            onRelationClicked = onRelationClicked,
             onMultiMarkAsReadClicked = onMultiMarkAsReadClicked,
             onMarkPreviousAsReadClicked = onMarkPreviousAsReadClicked,
             onMultiDeleteClicked = onMultiDeleteClicked,
@@ -279,6 +282,7 @@ fun MangaScreen(
             previewsRowCount = previewsRowCount,
             onMultiBookmarkClicked = onMultiBookmarkClicked,
             onBookmarkColorClicked = onBookmarkColorClicked,
+            onRelationClicked = onRelationClicked,
             onMultiMarkAsReadClicked = onMultiMarkAsReadClicked,
             onMarkPreviousAsReadClicked = onMarkPreviousAsReadClicked,
             onMultiDeleteClicked = onMultiDeleteClicked,
@@ -333,6 +337,7 @@ private fun MangaScreenSmallImpl(
     previewsRowCount: Int,
     onMultiBookmarkClicked: (List<com.shinku.reader.domain.chapter.model.Chapter>, bookmarked: Boolean) -> Unit,
     onBookmarkColorClicked: ((List<com.shinku.reader.domain.chapter.model.Chapter>, com.shinku.reader.domain.chapter.model.BookmarkColor) -> Unit)? = null,
+    onRelationClicked: (String) -> Unit = {},
     onMultiMarkAsReadClicked: (List<com.shinku.reader.domain.chapter.model.Chapter>, markAsRead: Boolean) -> Unit,
     onMarkPreviousAsReadClicked: (com.shinku.reader.domain.chapter.model.Chapter) -> Unit,
     onMultiDeleteClicked: (List<com.shinku.reader.domain.chapter.model.Chapter>) -> Unit,
@@ -544,6 +549,14 @@ private fun MangaScreenSmallImpl(
                     )
                 }
 
+                if (state.relations.isNotEmpty()) {
+                    item(key = "manga-relations") {
+                        MangaRelationsSection(
+                            relations = state.relations,
+                            onRelationClick = onRelationClicked,
+                        )
+                    }
+                }
                 if (state.showInlineSuggestions) {
                     item(key = MangaScreenItem.SUGGESTIONS) {
                         MangaSuggestionsSection(

@@ -35,5 +35,19 @@
                 android:value="true" />
         </receiver>
 
+        <receiver
+            android:name="com.shinku.reader.presentation.widget.ContinueReadingGlanceReceiver"
+            android:enabled="@bool/glance_appwidget_available"
+            android:exported="false"
+            android:label="Continue Reading">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_info_continue_reading" />
+        </receiver>
+
     </application>
 </manifest>

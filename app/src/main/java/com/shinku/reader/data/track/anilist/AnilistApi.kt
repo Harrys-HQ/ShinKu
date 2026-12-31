@@ -23,6 +23,9 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 import okhttp3.OkHttpClient
@@ -437,6 +440,73 @@ class AnilistApi(val client: OkHttpClient, interceptor: AnilistInterceptor) {
         }
     }
     // SY <--
+
+    suspend fun getMangaRelations(mediaId: Long): List<com.shinku.reader.domain.manga.model.MangaRelation> {
+        return withIOContext {
+            val query = """
+            |query (${'$'}id: Int) {
+                |Media(id: ${'$'}id, type: MANGA) {
+                    |relations {
+                        |edges {
+                            |relationType
+                            |node {
+                                |type
+                                |title {
+                                    |userPreferred
+                                    |english
+                                    |romaji
+                                |}
+                                |coverImage {
+                                    |large
+                                |}
+                            |}
+                        |}
+                    |}
+                |}
+            |}
+            """.trimMargin()
+            val payload = buildJsonObject {
+                put("query", query)
+                putJsonObject("variables") {
+                    put("id", mediaId)
+                }
+            }
+            val body = authClient.newCall(
+                POST(
+                    API_URL,
+                    body = payload.toString().toRequestBody(jsonMime),
+                ),
+            ).awaitSuccess().body.string()
+
+            val root = json.parseToJsonElement(body).jsonObject
+            val edges = root["data"]?.jsonObject
+                ?.get("Media")?.jsonObject
+                ?.get("relations")?.jsonObject
+                ?.get("edges")?.jsonArray
+                ?: return@withIOContext emptyList()
+
+            edges.mapNotNull { edgeEl ->
+                val edge = edgeEl.jsonObject
+                val node = edge["node"]?.jsonObject ?: return@mapNotNull null
+                if (node["type"]?.jsonPrimitive?.content != "MANGA") return@mapNotNull null
+                val titleObj = node["title"]?.jsonObject
+                val title = titleObj?.get("userPreferred")?.jsonPrimitive?.content
+                    ?: titleObj?.get("english")?.jsonPrimitive?.content
+                    ?: titleObj?.get("romaji")?.jsonPrimitive?.content
+                    ?: return@mapNotNull null
+                val cover = node["coverImage"]?.jsonObject?.get("large")?.jsonPrimitive?.content
+                val relationType = com.shinku.reader.domain.manga.model.MangaRelationType.fromApiName(
+                    edge["relationType"]?.jsonPrimitive?.content,
+                )
+                com.shinku.reader.domain.manga.model.MangaRelation(
+                    title = title,
+                    relationType = relationType,
+                    coverUrl = cover,
+                    sourceLabel = "AniList",
+                )
+            }
+        }
+    }
 
     private fun createDate(dateValue: Long): JsonObject {
         if (dateValue == 0L) {

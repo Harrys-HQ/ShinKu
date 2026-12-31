@@ -3,6 +3,7 @@ package com.shinku.reader.data.track
 import com.shinku.reader.data.track.anilist.Anilist
 import com.shinku.reader.data.track.bangumi.Bangumi
 import com.shinku.reader.data.track.comick.Comick
+import com.shinku.reader.data.track.hikka.Hikka
 import com.shinku.reader.data.track.kavita.Kavita
 import com.shinku.reader.data.track.kitsu.Kitsu
 import com.shinku.reader.data.track.komga.Komga
@@ -27,6 +28,7 @@ class TrackerManager {
 
         const val MANGABAKA = 11L
         const val COMICK = 12L
+        const val HIKKA = 13L
     }
 
     val mdList = MdList(MDLIST)
@@ -42,9 +44,10 @@ class TrackerManager {
     val kavita = Kavita(KAVITA)
     val suwayomi = Suwayomi(9L)
     val comick = Comick(COMICK)
+    val hikka = Hikka(HIKKA)
 
     val trackers =
-        listOf(mdList, mangaBaka, myAnimeList, aniList, kitsu, shikimori, bangumi, komga, mangaUpdates, kavita, suwayomi, comick)
+        listOf(mdList, mangaBaka, myAnimeList, aniList, kitsu, shikimori, bangumi, komga, mangaUpdates, kavita, suwayomi, comick, hikka)
 
     fun loggedInTrackers() = trackers.filter { it.isLoggedIn }
 

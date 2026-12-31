@@ -31,10 +31,17 @@ class UpcomingScreenModel(
             getUpcomingManga.subscribe().collectLatest {
                 mutableState.update { state ->
                     val upcomingItems = it.toUpcomingUIModels()
+                    val today = LocalDate.now()
+                    val weekEnd = today.plusDays(7)
+                    val thisWeekCount = it.count { manga ->
+                        val d = manga.expectedNextUpdate?.toLocalDate()
+                        d != null && !d.isBefore(today) && !d.isAfter(weekEnd)
+                    }
                     state.copy(
                         items = upcomingItems,
                         events = upcomingItems.toEvents(),
                         headerIndexes = upcomingItems.getHeaderIndexes(),
+                        thisWeekCount = thisWeekCount,
                     )
                 }
             }
@@ -86,5 +93,6 @@ class UpcomingScreenModel(
         val items: ImmutableList<UpcomingUIModel> = persistentListOf(),
         val events: ImmutableMap<LocalDate, Int> = persistentMapOf(),
         val headerIndexes: ImmutableMap<LocalDate, Int> = persistentMapOf(),
+        val thisWeekCount: Int = 0,
     )
 }

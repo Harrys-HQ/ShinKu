@@ -49,6 +49,10 @@ class ShinKuPreferences(
 
     fun adaptiveNightRead() = preferenceStore.getBoolean("pref_adaptive_night_read", false)
 
+    fun adaptiveMeteredDataSaver() = preferenceStore.getBoolean("pref_adaptive_metered_data_saver", false)
+
+    fun adaptiveBatterySaverCap() = preferenceStore.getBoolean("pref_adaptive_battery_saver_cap", false)
+
     fun aiEngineProvider() = preferenceStore.getString("pref_ai_engine_provider", "auto")
 
     fun openRouterApiKey() = preferenceStore.getString("pref_openrouter_api_key", "")

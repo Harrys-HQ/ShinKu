@@ -277,6 +277,7 @@ class MangaScreen(
             // SY <--
             onMultiBookmarkClicked = screenModel::bookmarkChapters,
             onBookmarkColorClicked = screenModel::setChaptersBookmarkColor,
+            onRelationClicked = { title -> navigator.push(GlobalSearchScreen(title)) },
             onMultiMarkAsReadClicked = screenModel::markChaptersRead,
             onMarkPreviousAsReadClicked = screenModel::markPreviousChapterRead,
             onMultiDeleteClicked = screenModel::showDeleteChapterDialog,
