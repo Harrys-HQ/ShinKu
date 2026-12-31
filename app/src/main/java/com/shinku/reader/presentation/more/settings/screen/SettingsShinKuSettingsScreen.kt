@@ -259,6 +259,7 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
     @Composable
     private fun getGeminiGroup(shinkuPreferences: ShinKuPreferences): Preference.PreferenceGroup {
         val context = LocalContext.current
+        val navigator = LocalNavigator.currentOrThrow
         val scope = rememberCoroutineScope()
         val networkHelper = remember { Injekt.get<NetworkHelper>() }
         val aiEngineRegistry = remember { Injekt.get<com.shinku.reader.domain.ai.AiEngineRegistry>() }
@@ -567,6 +568,13 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
                     )
                 },
             )
+            add(
+                Preference.PreferenceItem.TextPreference(
+                    title = "AI Key Vault (Multi-Key Rotation)",
+                    subtitle = "Manage encrypted API keys with priority and 429 quota rotation",
+                    onClick = { navigator.push(com.shinku.reader.ui.ai.AiKeyVaultScreen()) },
+                ),
+            )
         }
 
         return Preference.PreferenceGroup(
@@ -595,9 +603,15 @@ object SettingsShinKuSettingsScreen : SearchableSettings {
     private fun getTranslationGroup(shinkuPreferences: ShinKuPreferences): Preference.PreferenceGroup {
         val scope = rememberCoroutineScope()
         val context = LocalContext.current
+        val navigator = LocalNavigator.currentOrThrow
         return Preference.PreferenceGroup(
             title = "AI Translation Settings",
             preferenceItems = persistentListOf(
+                Preference.PreferenceItem.TextPreference(
+                    title = "OCR & Translation Profiles",
+                    subtitle = "Manage persistent per-series and language-pair translation rules",
+                    onClick = { navigator.push(com.shinku.reader.ui.translation.OcrTranslationProfilesScreen()) },
+                ),
                 Preference.PreferenceItem.SwitchPreference(
                     preference = shinkuPreferences.liveTranslation(),
                     title = stringResource(MR.strings.pref_live_translation),

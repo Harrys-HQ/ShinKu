@@ -1,10 +1,17 @@
 # ShinKu project memory
 
-Last updated: 2027-01-01. Latest stable release: `2.8.16` (`174`). Latest preview release: `2.8.16-preview.6` (`173`). Baseline review commit: `19121ebce1`.
+Last updated: 2027-01-01. Latest stable release: `2.8.16` (`174`). Latest preview release: `2.8.17-preview.1` (`175`). Baseline review commit: `19121ebce1`.
 
 ## Owner standing preference — Detailed memory & review summaries
 
 - Always record detailed output of **changes made, approach/rationale, verification results, and overall outcome** in `PROJECT_MEMORY.md` (and in session summaries) so the owner can review alignment and confirm everything is on the right track before release.
+
+## Preview 2.8.17-preview.1 published — January 1, 2027
+- Tag: [`v2.8.17-preview.1`](https://github.com/Harrys-HQ/ShinKu/releases/tag/v2.8.17-preview.1) (`versionCode = 175`, `versionName = "2.8.17-preview.1"`).
+- **Planned batch (`#155`, `#144`, `#146`)** completed and closed:
+  - `#155`: Added stable `key = { it.libraryManga.manga.id }` in `LibraryCompactGrid.kt` and `LibraryComfortableGrid.kt`.
+  - `#144`: Added `OcrTranslationProfileResolver` (`domain/translation`), `OcrTranslationProfileStore`, `OcrTranslationProfilesScreen`, and `ReaderViewModel` per-series > language-pair > global preference resolution.
+  - `#146`: Added `AiKeyPoolSelector` (`domain/ai`), Android Keystore AES-256-GCM `AiKeyVaultStore` (excluded from sync/backup), `AiKeyVaultScreen`, and `429`/`401`/`403` key rotation in `GeminiVibeSearch`.
 
 ## Release 2.8.16 published — January 1, 2027
 - Tag: [`v2.8.16`](https://github.com/Harrys-HQ/ShinKu/releases/tag/v2.8.16) (`versionCode = 174`, `versionName = "2.8.16"`).

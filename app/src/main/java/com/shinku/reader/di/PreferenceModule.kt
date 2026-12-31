@@ -86,5 +86,13 @@ class PreferenceModule(val app: Application) : InjektModule {
         addSingletonFactory {
             com.shinku.reader.data.content.UserContentProfileStore(get())
         }
+
+        addSingletonFactory {
+            com.shinku.reader.data.translation.OcrTranslationProfileStore(get())
+        }
+
+        addSingletonFactory {
+            com.shinku.reader.data.ai.AiKeyVaultStore(get())
+        }
     }
 }

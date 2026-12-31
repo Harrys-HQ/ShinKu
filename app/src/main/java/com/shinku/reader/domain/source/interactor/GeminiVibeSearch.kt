@@ -211,15 +211,41 @@ class GeminiVibeSearch(
                     .getOrElse { error("Cloud AI request failed") }
             }
         }
-        if (apiKey.isBlank()) return null
+        val vault = runCatching { Injekt.get<com.shinku.reader.data.ai.AiKeyVaultStore>() }.getOrNull()
+        val hasVaultGeminiKeys = vault?.listMetadata()?.any { it.provider == "gemini" } == true
+        if (apiKey.isBlank() && !hasVaultGeminiKeys) return null
         return ReaderTranslationProvider("gemini|$model", "Google Gemini (generativelanguage.googleapis.com)") { prompt ->
-            try {
-                GeminiApi(readerContextClient).generateText(prompt, apiKey, model).text
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                error("Cloud AI request failed")
+            val attemptedIds = mutableSetOf<String>()
+            while (true) {
+                val activeVaultEntry = vault?.resolveActiveSecret("gemini")
+                    ?.takeIf { (meta, _) -> meta.id !in attemptedIds }
+                val effectiveKey = activeVaultEntry?.second ?: apiKey
+                if (effectiveKey.isBlank()) error("Cloud AI request failed")
+                try {
+                    return@ReaderTranslationProvider GeminiApi(readerContextClient).generateText(prompt, effectiveKey, model).text
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    val keyId = activeVaultEntry?.first?.id
+                    val msg = e.message.orEmpty()
+                    if (keyId != null && vault != null) {
+                        attemptedIds.add(keyId)
+                        when {
+                            msg.contains("429") || msg.contains("quota", ignoreCase = true) -> {
+                                vault.markQuotaExhausted(keyId)
+                                continue
+                            }
+                            msg.contains("401") || msg.contains("403") -> {
+                                vault.markInvalid(keyId)
+                                continue
+                            }
+                        }
+                    }
+                    error("Cloud AI request failed")
+                }
             }
+            @Suppress("UNREACHABLE_CODE")
+            error("Cloud AI request failed")
         }
     }
 

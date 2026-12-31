@@ -1383,19 +1383,54 @@ class ReaderViewModel(
     }
 
     private fun translationProfile(): ReaderTranslationProfile {
-        val engine = shinkuPreferences.translationEngine().get()
+        val globalEngine = shinkuPreferences.translationEngine().get()
+        val globalSource = shinkuPreferences.translationSourceLanguage().get()
+        val globalTarget = shinkuPreferences.translationTargetLanguage().get()
+        val resolved = runCatching {
+            val store = Injekt.get<com.shinku.reader.data.translation.OcrTranslationProfileStore>()
+            com.shinku.reader.domain.translation.OcrTranslationProfileResolver.resolve(
+                profileSet = store.get(),
+                mangaId = manga?.id,
+                globalEngine = globalEngine,
+                globalSourceLang = globalSource,
+                globalTargetLang = globalTarget,
+            )
+        }.getOrNull()
+        val engine = resolved?.engine ?: globalEngine
+        val sourceLang = resolved?.sourceLanguage ?: globalSource
+        val targetLang = resolved?.targetLanguage ?: globalTarget
         val provider = if (engine == "mlkit" || engine == "aicore") {
             null
         } else {
             geminiVibeSearch.readerTranslationProvider(shinkuPreferences.geminiApiKey().get().trim(), shinkuPreferences.geminiModel().get())
         }
         return ReaderTranslationProfile(
-            sourceLanguage = shinkuPreferences.translationSourceLanguage().get(),
-            targetLanguage = shinkuPreferences.translationTargetLanguage().get(),
+            sourceLanguage = sourceLang,
+            targetLanguage = targetLang,
             engine = engine,
             glossary = manga?.id?.let(::readTranslationGlossary) ?: TranslationGlossary(),
             provider = provider,
         )
+    }
+
+    fun rememberCurrentTranslationRuleForManga(
+        autoTranslate: Boolean = false,
+        skipConfirmation: Boolean = true,
+    ) {
+        val mangaId = manga?.id ?: return
+        runCatching {
+            val store = Injekt.get<com.shinku.reader.data.translation.OcrTranslationProfileStore>()
+            store.setMangaRule(
+                mangaId = mangaId,
+                rule = com.shinku.reader.domain.translation.OcrTranslationRule(
+                    engine = shinkuPreferences.translationEngine().get(),
+                    sourceLanguage = shinkuPreferences.translationSourceLanguage().get(),
+                    targetLanguage = shinkuPreferences.translationTargetLanguage().get(),
+                    autoTranslate = autoTranslate,
+                    skipConfirmation = skipConfirmation,
+                ),
+            )
+        }
     }
 
     private fun ReaderPage.showTranslationBlocks(
